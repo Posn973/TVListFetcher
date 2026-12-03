@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ボタン：カーソルがあるときは薄い黄色 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:state_focused="true">
+    <shape android:shape="rectangle">
+      <solid android:color="@color/focus_yellow" />
+      <corners android:radius="6dp" />
+    </shape>
+  </item>
+  <item android:state_pressed="true">
+    <shape android:shape="rectangle">
+      <solid android:color="@color/tab_pressed" />
+      <corners android:radius="6dp" />
+    </shape>
+  </item>
+  <item>
+    <shape android:shape="rectangle">
+      <solid android:color="@color/tab_normal" />
+      <corners android:radius="6dp" />
+    </shape>
+  </item>
+</selector>

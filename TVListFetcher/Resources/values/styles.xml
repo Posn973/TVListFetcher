@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- アプリ全体のテーマ：ボタン・チェックボックス・ダイアログで、カーソルの位置を薄い黄色で表示 -->
+  <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:buttonStyle">@style/FocusButton</item>
+    <item name="android:checkboxStyle">@style/FocusCheckBox</item>
+    <item name="android:alertDialogTheme">@style/FocusDialog</item>
+  </style>
+
+  <style name="FocusButton" parent="@android:style/Widget.Material.Button">
+    <item name="android:background">@drawable/btn_bg</item>
+    <item name="android:textColor">@color/text_on_focus</item>
+    <item name="android:stateListAnimator">@null</item>
+    <item name="android:paddingStart">16dp</item>
+    <item name="android:paddingEnd">16dp</item>
+    <item name="android:minHeight">48dp</item>
+    <item name="android:textAllCaps">false</item>
+  </style>
+
+  <style name="FocusCheckBox" parent="@android:style/Widget.Material.CompoundButton.CheckBox">
+    <item name="android:background">@drawable/focus_bg</item>
+    <item name="android:textColor">@color/text_on_focus</item>
+    <item name="android:paddingTop">6dp</item>
+    <item name="android:paddingBottom">6dp</item>
+  </style>
+
+  <!-- ダイアログ（確認・プレイヤー選択・更新など） -->
+  <style name="FocusDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+    <item name="android:buttonBarButtonStyle">@style/FocusDialogButton</item>
+    <item name="android:listViewStyle">@style/FocusDialogList</item>
+    <item name="android:textColorAlertDialogListItem">@color/text_on_focus</item>
+  </style>
+
+  <style name="FocusDialogButton" parent="@android:style/Widget.Material.Button.Borderless.Colored">
+    <item name="android:background">@drawable/focus_bg</item>
+    <item name="android:textColor">@color/text_on_focus</item>
+  </style>
+
+  <style name="FocusDialogList" parent="@android:style/Widget.Material.ListView">
+    <item name="android:listSelector">@drawable/list_focus_selector</item>
+  </style>
+</resources>

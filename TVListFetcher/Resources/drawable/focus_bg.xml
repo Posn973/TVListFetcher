@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- チェックボックス・ダイアログのボタンなど：カーソルがあるときだけ薄い黄色 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:state_focused="true" android:drawable="@color/focus_yellow" />
+  <item android:state_pressed="true" android:drawable="@color/tab_pressed" />
+  <item android:drawable="@android:color/transparent" />
+</selector>

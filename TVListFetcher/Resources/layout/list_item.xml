@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 一覧の1行。テレビでも読みやすいよう大きめの文字 -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="52dp"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:textSize="20sp"
+    android:textColor="@color/text_on_focus"
+    android:background="@drawable/row_bg"
+    android:singleLine="true"
+    android:ellipsize="end" />

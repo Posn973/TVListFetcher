@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <!-- Fire TV Stick 4K Max 第1世代（Fire OS 7 = Android 9）以降、スマホは Android 12 以降 -->
+    <SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>TVListFetcher</RootNamespace>
+
+    <ApplicationId>io.github.posn973.tvlistfetcher</ApplicationId>
+    <ApplicationTitle>TVList Fetcher</ApplicationTitle>
+    <!-- 版番号：更新するときはこの2つを上げる（表示用の版番号と、毎回1ずつ増やす内部番号） -->
+    <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+
+    <!-- Fire TV（32bit）とスマホ（64bit）の両方で動く1本の apk にする -->
+    <RuntimeIdentifiers>android-arm;android-arm64</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <AndroidLinkTool>r8</AndroidLinkTool>
+  </PropertyGroup>
+
+  <!--
+    署名（Stick Player とは別の鍵）。
+    keystore\tvlistfetcher.keystore があり、パスワードが TVLF_KEYPASS で渡されたときだけ署名する。
+    パスワードの渡し方はどちらでもよい：
+      ・環境変数（setx TVLF_KEYPASS "…" のあと、PowerShell と Visual Studio を開き直す）
+      ・コマンドで直接：dotnet publish -c Release -p:TVLF_KEYPASS="…"
+    パスワードはこのファイルに書かないこと。作り方は README.md を参照。
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And Exists('$(MSBuildProjectDirectory)\..\keystore\tvlistfetcher.keystore') And '$(TVLF_KEYPASS)' != ''">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(MSBuildProjectDirectory)\..\keystore\tvlistfetcher.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>tvlistfetcher</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>$(TVLF_KEYPASS)</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>$(TVLF_KEYPASS)</AndroidSigningKeyPass>
+  </PropertyGroup>
+
+  <!--
+    Release で作った署名済み apk を release\TVListFetcher-<版>.apk という名前でコピーする（自動更新はこの名前で探す）。
+    dotnet publish でも dotnet build でも動くよう、Publish と SignAndroidPackage の両方の後に実行する。
+  -->
+  <Target Name="TvlfCopyReleaseApk" AfterTargets="SignAndroidPackage;Publish" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <TvlfSignedApk Include="$(MSBuildProjectDirectory)\bin\Release\$(TargetFramework)\*-Signed.apk" />
+    </ItemGroup>
+    <!-- 署名鍵が使われていないとき（パスワードの環境変数が見えていない等）は、はっきり知らせてコピーしない -->
+    <Warning Condition="'$(AndroidKeyStore)' != 'true'"
+             Text="TVList Fetcher: 公開用の署名鍵が使われていません（お試し用の署名になります）。keystore\tvlistfetcher.keystore があり、環境変数 TVLF_KEYPASS が設定されているか確認し、PowerShell を開き直してから実行してください。" />
+    <Copy SourceFiles="@(TvlfSignedApk)"
+          DestinationFiles="$(MSBuildProjectDirectory)\..\release\TVListFetcher-$(ApplicationDisplayVersion).apk"
+          Condition="'@(TvlfSignedApk)' != '' And '$(AndroidKeyStore)' == 'true'" />
+    <Message Importance="high" Text="TVList Fetcher: release\TVListFetcher-$(ApplicationDisplayVersion).apk を作成しました"
+             Condition="'@(TvlfSignedApk)' != '' And '$(AndroidKeyStore)' == 'true'" />
+  </Target>
+
+</Project>

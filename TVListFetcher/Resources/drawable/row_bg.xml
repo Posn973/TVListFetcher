@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  一覧の1行の背景。
+  ・薄い黄色：いまリモコンのカーソルがある行（一覧にフォーカスがあるときの選択行）
+  ・紫　　　：選んでいるジャンル・行（カーソルが別の列へ移っても残る印）
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:state_selected="true" android:drawable="@color/focus_yellow" />
+  <item android:state_activated="true" android:drawable="@color/row_selected" />
+  <item android:drawable="@android:color/transparent" />
+</selector>
