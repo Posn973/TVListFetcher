@@ -51,7 +51,7 @@ namespace TVListFetcher.Core
             res.EnsureSuccessStatusCode();
             var json = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             var keys = ParseListJson(json);
-            if (keys.Count == 0) throw new InvalidDataException("一覧が空でした");
+            if (keys.Count == 0) throw new InvalidDataException(Lang.T("一覧が空でした", "The list was empty."));
             return keys;
         }
 

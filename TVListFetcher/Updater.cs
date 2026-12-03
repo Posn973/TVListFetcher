@@ -43,7 +43,7 @@ namespace TVListFetcher
                 using var res = await http.SendAsync(req);
                 if (res.StatusCode == HttpStatusCode.NotFound)
                 {
-                    if (manual) ShowMessage(activity, "更新の確認", "公開されている版がまだありません。");
+                    if (manual) ShowMessage(activity, Lang.T("更新の確認", "Check for updates"), Lang.T("公開されている版がまだありません。", "No version has been published yet."));
                     return;
                 }
                 res.EnsureSuccessStatusCode();
@@ -51,7 +51,7 @@ namespace TVListFetcher
             }
             catch (Exception ex)
             {
-                if (manual) ShowMessage(activity, "更新の確認", "更新を確認できませんでした。\n" + ex.Message);
+                if (manual) ShowMessage(activity, Lang.T("更新の確認", "Check for updates"), Lang.T("更新を確認できませんでした。\n", "Could not check for updates.\n") + ex.Message);
                 return;
             }
 
@@ -59,15 +59,15 @@ namespace TVListFetcher
 
             if (info == null || UpdateInfo.CompareVersions(info.Version, current) <= 0)
             {
-                if (manual) ShowMessage(activity, "更新の確認", $"最新版です（バージョン {current}）。");
+                if (manual) ShowMessage(activity, Lang.T("更新の確認", "Check for updates"), Lang.T($"最新版です（バージョン {current}）。", $"You have the latest version ({current})."));
                 return;
             }
 
             new AlertDialog.Builder(activity)
-                .SetTitle("最新版があります")!
-                .SetMessage($"最新版 {info.Version} があります（今の版 {current}）。\n更新しますか？")!
-                .SetPositiveButton("更新する", async (s, e) => await DownloadAndInstallAsync(activity, info, current))!
-                .SetNegativeButton("あとで", (s, e) => { })!
+                .SetTitle(Lang.T("最新版があります", "Update available"))!
+                .SetMessage(Lang.T($"最新版 {info.Version} があります（今の版 {current}）。\n更新しますか？", $"Version {info.Version} is available (you have {current}).\nUpdate now?"))!
+                .SetPositiveButton(Lang.T("更新する", "Update"), async (s, e) => await DownloadAndInstallAsync(activity, info, current))!
+                .SetNegativeButton(Lang.T("あとで", "Later"), (s, e) => { })!
                 .Show();
         }
 
@@ -80,7 +80,7 @@ namespace TVListFetcher
 
             var path = Path.Combine(dir, info.AssetName);
             var progress = new AlertDialog.Builder(activity)
-                .SetTitle("最新版をダウンロード中")!
+                .SetTitle(Lang.T("最新版をダウンロード中", "Downloading the update"))!
                 .SetMessage("0%")!
                 .SetCancelable(false)!
                 .Create()!;
@@ -111,12 +111,12 @@ namespace TVListFetcher
                     }
                 }
                 if (info.Size > 0 && new FileInfo(path).Length != info.Size)
-                    throw new IOException("ダウンロードしたファイルの大きさが合いません");
+                    throw new IOException(Lang.T("ダウンロードしたファイルの大きさが合いません", "The downloaded file size does not match."));
             }
             catch (Exception ex)
             {
                 progress.Dismiss();
-                ShowMessage(activity, "更新", "ダウンロードできませんでした。\n" + ex.Message);
+                ShowMessage(activity, Lang.T("更新", "Update"), Lang.T("ダウンロードできませんでした。\n", "Could not download the update.\n") + ex.Message);
                 return;
             }
             progress.Dismiss();
@@ -125,9 +125,9 @@ namespace TVListFetcher
             if (Build.VERSION.SdkInt >= BuildVersionCodes.O && !activity.PackageManager!.CanRequestPackageInstalls())
             {
                 new AlertDialog.Builder(activity)
-                    .SetTitle("インストールの許可が必要です")!
-                    .SetMessage("TVList Fetcher に「不明なアプリのインストール」を許可してください。\n許可したあと、設定の「更新を確認」からもう一度更新してください。")!
-                    .SetPositiveButton("設定を開く", (s, e) =>
+                    .SetTitle(Lang.T("インストールの許可が必要です", "Permission needed"))!
+                    .SetMessage(Lang.T("TVList Fetcher に「不明なアプリのインストール」を許可してください。\n許可したあと、設定の「更新を確認」からもう一度更新してください。", "Please allow TVList Fetcher to \"install unknown apps\".\nThen update again from \"Check for updates\" in Settings."))!
+                    .SetPositiveButton(Lang.T("設定を開く", "Open settings"), (s, e) =>
                     {
                         try
                         {
@@ -137,10 +137,10 @@ namespace TVListFetcher
                         }
                         catch (ActivityNotFoundException)
                         {
-                            ShowMessage(activity, "設定", "設定画面を開けませんでした。\n本体の設定で「不明ソースからのアプリ」を許可してください。");
+                            ShowMessage(activity, Lang.T("設定", "Settings"), Lang.T("設定画面を開けませんでした。\n本体の設定で「不明ソースからのアプリ」を許可してください。", "Could not open the settings screen.\nPlease allow \"apps from unknown sources\" in the device settings."));
                         }
                     })!
-                    .SetNegativeButton("キャンセル", (s, e) => { })!
+                    .SetNegativeButton(Lang.T("キャンセル", "Cancel"), (s, e) => { })!
                     .Show();
                 return;
             }
@@ -154,7 +154,7 @@ namespace TVListFetcher
             }
             catch (ActivityNotFoundException)
             {
-                ShowMessage(activity, "更新", "インストール画面を開けませんでした。");
+                ShowMessage(activity, Lang.T("更新", "Update"), Lang.T("インストール画面を開けませんでした。", "Could not open the installer."));
             }
         }
 

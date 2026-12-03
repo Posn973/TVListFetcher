@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">TVList Fetcher</string>
+  <string name="title_settings">設定</string>
+  <string name="settings_sources">取得するサイト（オンのサイトを合わせて1本にします）</string>
+  <string name="settings_check_streams">渡す前につながるか確かめ、つながらないチャンネルを末尾に回す（通常10秒まで、件数が多いときは最大30秒）</string>
+  <string name="settings_player">プレイヤー</string>
+  <string name="settings_clear_player">プレイヤーをクリア（選び直す）</string>
+  <string name="settings_pass_note">うまく再生できないプレイヤーでは「GitHub の URL」に切り替えてください（その場合は合わせたリストではなく、最初のサイトのリストをそのまま渡します）。</string>
+  <string name="settings_playlists">プレイリスト</string>
+  <string name="settings_clear_playlists">保存したプレイリストをクリア</string>
+  <string name="settings_app_update">アプリの更新</string>
+  <string name="settings_check_update">更新を確認</string>
+  <string name="settings_credit">チャンネル一覧の提供元：Free-TV/IPTV、Nexonic IPTV、iptv-org（いずれも GitHub）</string>
+  <string name="main_refresh">一覧を更新</string>
+  <string name="main_settings">設定</string>
+  <string name="main_favorites">お気に入り</string>
+  <string name="main_fav_empty">お気に入りはまだありません。\n下の一覧で長押し（リモコンはメニューボタン）すると登録できます。</string>
+  <string name="main_all">すべての国・地域</string>
+  <string name="settings_language">言語</string>
+</resources>

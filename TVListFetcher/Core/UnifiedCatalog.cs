@@ -57,8 +57,8 @@ namespace TVListFetcher.Core
                 var d = CountryNames.Describe(key.Substring(ExtraPrefix.Length));
                 return new CountryEntry { Key = key, Display = d.Display, SortGroup = d.SortGroup, SortKey = d.SortKey };
             }
-            if (IsoCountries.Names.TryGetValue(key, out var n))
-                return new CountryEntry { Key = key, Display = n.Name, SortGroup = 0, SortKey = n.Yomi };
+            if (IsoCountries.TryGet(key, out var name, out var sortKey))
+                return new CountryEntry { Key = key, Display = name, SortGroup = 0, SortKey = sortKey };
             if (freeTvNames != null && freeTvNames.Count > 0)
             {
                 var d = CountryNames.Describe(freeTvNames[0]);

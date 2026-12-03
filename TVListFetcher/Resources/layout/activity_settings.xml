@@ -13,17 +13,34 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="設定"
+            android:text="@string/title_settings"
             android:textSize="26sp"
             android:textStyle="bold"
             android:textColor="#FFFFFF" />
+
+        <!-- 表示言語（日本語のときは「English」、英語のときは「日本語」ボタン） -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/settings_language"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="#C9B8FF" />
+
+        <Button
+            android:id="@+id/btnLanguage"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textAllCaps="false" />
 
         <!-- 取得するサイト -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="取得するサイト（オンのサイトを合わせて1本にします）"
+            android:text="@string/settings_sources"
             android:textSize="18sp"
             android:textStyle="bold"
             android:textColor="#C9B8FF" />
@@ -52,7 +69,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="渡す前につながるか確かめ、つながらないチャンネルを末尾に回す（通常10秒まで、件数が多いときは最大30秒）"
+            android:text="@string/settings_check_streams"
             android:textSize="16sp" />
 
         <!-- プレイヤー -->
@@ -60,7 +77,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="プレイヤー"
+            android:text="@string/settings_player"
             android:textSize="18sp"
             android:textStyle="bold"
             android:textColor="#C9B8FF" />
@@ -78,7 +95,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="プレイヤーをクリア（選び直す）" />
+            android:text="@string/settings_clear_player" />
 
         <Button
             android:id="@+id/btnPassMode"
@@ -89,7 +106,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="うまく再生できないプレイヤーでは「GitHub の URL」に切り替えてください（その場合は合わせたリストではなく、最初のサイトのリストをそのまま渡します）。"
+            android:text="@string/settings_pass_note"
             android:textSize="13sp"
             android:textColor="#A0A6C8" />
 
@@ -98,7 +115,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="プレイリスト"
+            android:text="@string/settings_playlists"
             android:textSize="18sp"
             android:textStyle="bold"
             android:textColor="#C9B8FF" />
@@ -116,14 +133,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="保存したプレイリストをクリア" />
+            android:text="@string/settings_clear_playlists" />
 
         <!-- 更新 -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="アプリの更新"
+            android:text="@string/settings_app_update"
             android:textSize="18sp"
             android:textStyle="bold"
             android:textColor="#C9B8FF" />
@@ -141,13 +158,13 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="更新を確認" />
+            android:text="@string/settings_check_update" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="チャンネル一覧の提供元：Free-TV/IPTV、Nexonic IPTV、iptv-org（いずれも GitHub）"
+            android:text="@string/settings_credit"
             android:textSize="13sp"
             android:textColor="#A0A6C8" />
     </LinearLayout>

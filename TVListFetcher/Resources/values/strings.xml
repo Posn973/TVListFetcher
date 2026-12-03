@@ -1,4 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">TVList Fetcher</string>
+  <string name="title_settings">Settings</string>
+  <string name="settings_sources">Sites to use (lists from all enabled sites are merged into one)</string>
+  <string name="settings_check_streams">Check which channels are reachable before playing, and move unreachable ones to the end (usually up to 10 s, up to 30 s for long lists)</string>
+  <string name="settings_player">Player</string>
+  <string name="settings_clear_player">Clear player (choose again)</string>
+  <string name="settings_pass_note">If a player cannot play the list, switch to \"GitHub URL\" (in that case the first site\'s list is passed as is, not the merged list).</string>
+  <string name="settings_playlists">Playlists</string>
+  <string name="settings_clear_playlists">Clear saved playlists</string>
+  <string name="settings_app_update">App updates</string>
+  <string name="settings_check_update">Check for updates</string>
+  <string name="settings_credit">Channel lists: Free-TV/IPTV, Nexonic IPTV and iptv-org (all on GitHub)</string>
+  <string name="main_refresh">Refresh</string>
+  <string name="main_settings">Settings</string>
+  <string name="main_favorites">Favorites</string>
+  <string name="main_fav_empty">No favorites yet.\nLong-press an item below (Menu button on the remote) to add one.</string>
+  <string name="main_all">All countries</string>
+  <string name="settings_language">Language</string>
 </resources>

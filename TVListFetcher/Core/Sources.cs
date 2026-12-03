@@ -34,9 +34,9 @@ namespace TVListFetcher.Core
 
         public static string Description(SourceId s) => s switch
         {
-            SourceId.FreeTv => "github.com/Free-TV/IPTV（無料放送のみ）",
-            SourceId.Nexonic => "github.com/nexonic-technologies/nexonic-iptv（公式配信のみ・1日3回確認）",
-            SourceId.IptvOrg => "github.com/iptv-org/iptv（件数が最多・毎日更新）",
+            SourceId.FreeTv => Lang.T("github.com/Free-TV/IPTV（無料放送のみ）", "github.com/Free-TV/IPTV (free-to-air only)"),
+            SourceId.Nexonic => Lang.T("github.com/nexonic-technologies/nexonic-iptv（公式配信のみ・1日3回確認）", "github.com/nexonic-technologies/nexonic-iptv (official streams only, checked 3 times a day)"),
+            SourceId.IptvOrg => Lang.T("github.com/iptv-org/iptv（件数が最多・毎日更新）", "github.com/iptv-org/iptv (largest list, updated daily)"),
             _ => "",
         };
 
@@ -104,7 +104,7 @@ namespace TVListFetcher.Core
             using var res = await http.SendAsync(req, ct).ConfigureAwait(false);
             res.EnsureSuccessStatusCode();
             var keys = ParseList(s, await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
-            if (keys.Count == 0) throw new InvalidDataException("一覧が空でした");
+            if (keys.Count == 0) throw new InvalidDataException(Lang.T("一覧が空でした", "The list was empty."));
             return keys;
         }
 
@@ -128,7 +128,7 @@ namespace TVListFetcher.Core
         {
             Directory.CreateDirectory(filesDir);
             var path = CachePath(filesDir, s);
-            var tmp = path + ".tmp";
+            var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp"; // 同時に保存してもぶつからないよう毎回別の名前
             File.WriteAllLines(tmp, keys.Where(IsValidKey), Encoding.UTF8);
             File.Move(tmp, path, true);
         }

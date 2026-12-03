@@ -12,8 +12,8 @@
     <ApplicationId>io.github.posn973.tvlistfetcher</ApplicationId>
     <ApplicationTitle>TVList Fetcher</ApplicationTitle>
     <!-- 版番号：更新するときはこの2つを上げる（表示用の版番号と、毎回1ずつ増やす内部番号） -->
-    <ApplicationDisplayVersion>1.0.1</ApplicationDisplayVersion>
-    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0.2</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
 
     <!-- Fire TV（32bit）とスマホ（64bit）の両方で動く1本の apk にする -->
     <RuntimeIdentifiers>android-arm;android-arm64</RuntimeIdentifiers>
@@ -40,22 +40,36 @@
     <AndroidSigningKeyPass>$(TVLF_KEYPASS)</AndroidSigningKeyPass>
   </PropertyGroup>
 
-  <!--
-    Release で作った署名済み apk を release\TVListFetcher-<版>.apk という名前でコピーする（自動更新はこの名前で探す）。
-    dotnet publish でも dotnet build でも動くよう、Publish と SignAndroidPackage の両方の後に実行する。
-  -->
+  <!-- Visual Studio 内の Build は APK を生成しないため、発行ファイルを収集する前に生成・署名する。 -->
+  <Target Name="TvlfSignBeforePublish"
+          BeforeTargets="_CalculateAndroidFilesToPublish"
+          DependsOnTargets="SignAndroidPackage" />
+
+  <!-- SDK が今回の構成に対して決定した署名済み APK だけを配布用にコピーする。 -->
   <Target Name="TvlfCopyReleaseApk" AfterTargets="SignAndroidPackage;Publish" Condition="'$(Configuration)' == 'Release'">
-    <ItemGroup>
-      <TvlfSignedApk Include="$(MSBuildProjectDirectory)\bin\Release\$(TargetFramework)\*-Signed.apk" />
-    </ItemGroup>
-    <!-- 署名鍵が使われていないとき（パスワードの環境変数が見えていない等）は、はっきり知らせてコピーしない -->
+    <Error Condition="'$(ApkFileSigned)' == '' Or !Exists('$(ApkFileSigned)')"
+           Text="TVList Fetcher: 今回の署名済み APK が見つかりません: $(ApkFileSigned)。古い APK はコピーしません。" />
     <Warning Condition="'$(AndroidKeyStore)' != 'true'"
-             Text="TVList Fetcher: 公開用の署名鍵が使われていません（お試し用の署名になります）。keystore\tvlistfetcher.keystore があり、環境変数 TVLF_KEYPASS が設定されているか確認し、PowerShell を開き直してから実行してください。" />
-    <Copy SourceFiles="@(TvlfSignedApk)"
+             Text="TVList Fetcher: 公開用の署名鍵が使われていません。keystore\tvlistfetcher.keystore と環境変数 TVLF_KEYPASS を確認し、Visual Studio を開き直してください。release へのコピーは行いません。" />
+    <Copy SourceFiles="$(ApkFileSigned)"
           DestinationFiles="$(MSBuildProjectDirectory)\..\release\TVListFetcher-$(ApplicationDisplayVersion).apk"
-          Condition="'@(TvlfSignedApk)' != '' And '$(AndroidKeyStore)' == 'true'" />
-    <Message Importance="high" Text="TVList Fetcher: release\TVListFetcher-$(ApplicationDisplayVersion).apk を作成しました"
-             Condition="'@(TvlfSignedApk)' != '' And '$(AndroidKeyStore)' == 'true'" />
+          Condition="'$(AndroidKeyStore)' == 'true'" />
+    <Message Importance="high" Text="TVList Fetcher: $(ApkFileSigned) から release\TVListFetcher-$(ApplicationDisplayVersion).apk にコピーしました"
+             Condition="'$(AndroidKeyStore)' == 'true'" />
   </Target>
 
+  <!--
+    発行先には署名済みの両対応 APK を2つの名前で出力する。
+      ・TVListFetcher-android-arm32-arm64.apk（分かりやすい名前）
+      ・TVListFetcher-<版>.apk（GitHub の Releases にはこちらを添付する。自動更新はこの名前で版を判断する）
+  -->
+  <Target Name="TvlfNamePublishedApk" AfterTargets="_CalculateAndroidFilesToPublish">
+    <Error Condition="'$(ApkFileSigned)' == '' Or !Exists('$(ApkFileSigned)')"
+           Text="TVList Fetcher: 発行する署名済み APK が見つかりません。" />
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Extension)' == '.apk'" />
+      <ResolvedFileToPublish Include="$(ApkFileSigned)" RelativePath="TVListFetcher-android-arm32-arm64.apk" />
+      <ResolvedFileToPublish Include="$(ApkFileSigned)" RelativePath="TVListFetcher-$(ApplicationDisplayVersion).apk" />
+    </ItemGroup>
+  </Target>
 </Project>

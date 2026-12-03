@@ -94,15 +94,15 @@ namespace TVListFetcher
 
                 // アンインストールされた等で起動できない → 設定を消して選び直し
                 prefs.ClearPlayer();
-                Toast.MakeText(activity, $"「{saved.Label}」を起動できなかったため、プレイヤーを選び直してください", ToastLength.Long)!.Show();
+                Toast.MakeText(activity, Lang.T($"「{saved.Label}」を起動できなかったため、プレイヤーを選び直してください", $"Could not start \"{saved.Label}\". Please choose a player again."), ToastLength.Long)!.Show();
             }
 
             var players = FindPlayers(activity, key, directUrl);
             if (players.Count == 0)
             {
                 new AlertDialog.Builder(activity)
-                    .SetTitle("プレイヤーが見つかりません")!
-                    .SetMessage("このプレイリストを再生できるアプリがありません。\nStick Player などのプレイヤーをインストールしてください。")!
+                    .SetTitle(Lang.T("プレイヤーが見つかりません", "No player found"))!
+                    .SetMessage(Lang.T("このプレイリストを再生できるアプリがありません。\nStick Player などのプレイヤーをインストールしてください。", "No app can play this playlist.\nPlease install a player such as Stick Player."))!
                     .SetPositiveButton("OK", (s, e) => { })!
                     .Show();
                 return;
@@ -113,25 +113,25 @@ namespace TVListFetcher
 
         private static void ShowPicker(Activity activity, AppPrefs prefs, List<PlayerCandidate> players, string key, string title, string? directUrl)
         {
-            var labels = players.Select(p => p.UseUrl ? p.Label + "（URLで渡す）" : p.Label).ToArray();
+            var labels = players.Select(p => p.UseUrl ? p.Label + Lang.T("（URLで渡す）", " (via URL)") : p.Label).ToArray();
             int selected = 0;
 
             new AlertDialog.Builder(activity)
-                .SetTitle("再生するプレイヤーを選択")!
+                .SetTitle(Lang.T("再生するプレイヤーを選択", "Choose a player"))!
                 .SetSingleChoiceItems(labels, 0, (s, e) => selected = e.Which)!
-                .SetNeutralButton("一回のみ", (s, e) =>
+                .SetNeutralButton(Lang.T("一回のみ", "Just once"), (s, e) =>
                 {
                     if (!Launch(activity, players[selected], key, title, prefs.PassMode, directUrl))
-                        Toast.MakeText(activity, "プレイヤーを起動できませんでした", ToastLength.Long)!.Show();
+                        Toast.MakeText(activity, Lang.T("プレイヤーを起動できませんでした", "Could not start the player"), ToastLength.Long)!.Show();
                 })!
-                .SetPositiveButton("常時", (s, e) =>
+                .SetPositiveButton(Lang.T("常時", "Always"), (s, e) =>
                 {
                     var p = players[selected];
                     prefs.SavePlayer(p);
                     if (!Launch(activity, p, key, title, prefs.PassMode, directUrl))
-                        Toast.MakeText(activity, "プレイヤーを起動できませんでした", ToastLength.Long)!.Show();
+                        Toast.MakeText(activity, Lang.T("プレイヤーを起動できませんでした", "Could not start the player"), ToastLength.Long)!.Show();
                 })!
-                .SetNegativeButton("キャンセル", (s, e) => { })!
+                .SetNegativeButton(Lang.T("キャンセル", "Cancel"), (s, e) => { })!
                 .Show();
         }
 

@@ -167,41 +167,61 @@ namespace TVListFetcher.Core
             ["yemen"] = ("イエメン", "いえめん"),
         };
 
-        // 地域・区分の日本語名（国_xxx や zz_xxx の xxx 部分）
-        private static readonly Dictionary<string, string> SubNames = new()
+        // 地域・区分の名前（国_xxx や zz_xxx の xxx 部分）：(日本語, 英語)
+        private static readonly Dictionary<string, (string Ja, string En)> SubNames = new()
         {
-            ["vod"] = "VOD",
-            ["documentaries"] = "ドキュメンタリー",
-            ["movies"] = "映画",
-            ["music"] = "音楽",
-            ["news"] = "ニュース",
-            ["sports"] = "スポーツ",
-            ["kids"] = "キッズ",
-            ["radio"] = "ラジオ",
+            ["vod"] = ("VOD", "VOD"),
+            ["documentaries"] = ("ドキュメンタリー", "Documentaries"),
+            ["movies"] = ("映画", "Movies"),
+            ["music"] = ("音楽", "Music"),
+            ["news"] = ("ニュース", "News"),
+            ["sports"] = ("スポーツ", "Sports"),
+            ["kids"] = ("キッズ", "Kids"),
+            ["radio"] = ("ラジオ", "Radio"),
         };
 
-        private static readonly Dictionary<string, string> LangNames = new()
+        private static readonly Dictionary<string, (string Ja, string En)> LangNames = new()
         {
-            ["ar"] = "アラビア語",
-            ["de"] = "ドイツ語",
-            ["en"] = "英語",
-            ["es"] = "スペイン語",
-            ["fr"] = "フランス語",
-            ["it"] = "イタリア語",
-            ["ja"] = "日本語",
-            ["pt"] = "ポルトガル語",
-            ["ru"] = "ロシア語",
-            ["zh"] = "中国語",
+            ["ar"] = ("アラビア語", "Arabic"),
+            ["de"] = ("ドイツ語", "German"),
+            ["en"] = ("英語", "English"),
+            ["es"] = ("スペイン語", "Spanish"),
+            ["fr"] = ("フランス語", "French"),
+            ["it"] = ("イタリア語", "Italian"),
+            ["ja"] = ("日本語", "Japanese"),
+            ["pt"] = ("ポルトガル語", "Portuguese"),
+            ["ru"] = ("ロシア語", "Russian"),
+            ["zh"] = ("中国語", "Chinese"),
         };
 
-        public const string Separator = " ＞ ";
+        /// <summary>「国 ＞ 地域」の区切り（英語では " > "）。</summary>
+        public static string Separator => Lang.T(" ＞ ", " > ");
+
+        /// <summary>「その他」の名前。</summary>
+        public static string OtherName => Lang.T("その他", "Other");
+
+        /// <summary>Free-TV の英語名（japan など）から、表示名と並べ替え用の読みを得る。</summary>
+        private static bool TryName(string freeTvKey, out string name, out string sortKey)
+        {
+            if (Lang.Ja)
+            {
+                if (Map.TryGetValue(freeTvKey, out var hit)) { name = hit.Name; sortKey = hit.Yomi; return true; }
+            }
+            else if (IsoCountries.FromFreeTv.TryGetValue(freeTvKey, out var code)
+                     && IsoCountries.EnglishNames.TryGetValue(code, out var en))
+            {
+                name = en; sortKey = en.ToLowerInvariant(); return true;
+            }
+            name = ""; sortKey = "";
+            return false;
+        }
 
         /// <summary>ファイル名のキーから表示用の情報を作る。</summary>
         public static CountryEntry Describe(string key)
         {
             // 1) 対応表にそのままある
-            if (Map.TryGetValue(key, out var hit))
-                return new CountryEntry { Key = key, Display = hit.Name, SortGroup = 0, SortKey = hit.Yomi };
+            if (TryName(key, out var name0, out var sort0))
+                return new CountryEntry { Key = key, Display = name0, SortGroup = 0, SortKey = sort0 };
 
             // 2) zz_ で始まるもの（国ではない区分。例：zz_news_en → その他 ＞ ニュース（英語））
             if (key.StartsWith("zz_", StringComparison.Ordinal))
@@ -210,7 +230,7 @@ namespace TVListFetcher.Core
                 return new CountryEntry
                 {
                     Key = key,
-                    Display = "その他" + Separator + DescribeSub(rest),
+                    Display = OtherName + Separator + DescribeSub(rest),
                     SortGroup = 2,
                     SortKey = rest,
                 };
@@ -221,16 +241,16 @@ namespace TVListFetcher.Core
             for (int n = parts.Length - 1; n >= 1; n--)
             {
                 var baseKey = string.Join("_", parts.Take(n));
-                if (Map.TryGetValue(baseKey, out var b))
+                if (TryName(baseKey, out var bName, out var bSort))
                 {
                     var sub = string.Join("_", parts.Skip(n));
                     return new CountryEntry
                     {
                         Key = key,
-                        Display = b.Name + Separator + DescribeSub(sub),
+                        Display = bName + Separator + DescribeSub(sub),
                         SortGroup = 0,
                         // 国の直後に並ぶように「読み + 区切り + 地域」
-                        SortKey = b.Yomi + "\u0001" + sub,
+                        SortKey = bSort + "\u0001" + sub,
                     };
                 }
             }
@@ -250,26 +270,32 @@ namespace TVListFetcher.Core
             var parts = sub.Split('_');
             if (parts.Length == 0) return sub;
 
-            // 末尾が言語コードなら「（英語）」のように付ける
+            // 末尾が言語コードなら「（英語）」「(English)」のように付ける
             string? lang = null;
             if (parts.Length >= 2 && LangNames.TryGetValue(parts[^1], out var ln))
             {
-                lang = ln;
+                lang = Lang.T(ln.Ja, ln.En);
                 parts = parts.Take(parts.Length - 1).ToArray();
             }
 
             var body = string.Join("_", parts);
-            var name = SubNames.TryGetValue(body, out var sn) ? sn : body.Replace('_', ' ');
-            return lang == null ? name : $"{name}（{lang}）";
+            var name = SubNames.TryGetValue(body, out var sn) ? Lang.T(sn.Ja, sn.En) : body.Replace('_', ' ');
+            return lang == null ? name : Lang.T($"{name}（{lang}）", $"{name} ({lang})");
         }
 
-        // ---------------- 行（あ行・か行…）で分ける ----------------
+        // ---------------- 行で分ける（日本語：あ行・か行… ／ 英語：A〜Z） ----------------
 
-        /// <summary>行の名前。最後の「その他」には、国ではない区分と対応表にない国を入れる。</summary>
-        public static readonly string[] RowLabels =
+        private static readonly string[] KanaRowLabels =
             { "あ行", "か行", "さ行", "た行", "な行", "は行", "ま行", "や行", "ら行", "わ行", "その他" };
 
-        public const int OtherRow = 10;
+        private static readonly string[] AlphaRowLabels =
+            Enumerable.Range(0, 26).Select(i => ((char)('A' + i)).ToString()).Append("Other").ToArray();
+
+        /// <summary>行の名前。最後の「その他」には、国ではない区分と対応表にない国を入れる。</summary>
+        public static string[] RowLabels => Lang.Ja ? KanaRowLabels : AlphaRowLabels;
+
+        /// <summary>「その他」の行の番号（日本語 10、英語 26）。</summary>
+        public static int OtherRow => Lang.Ja ? 10 : 26;
 
         // 濁音・半濁音・小さい字も、元の行に入れる（例：ブラジル → は行）
         private static readonly string[] RowChars =
@@ -286,11 +312,16 @@ namespace TVListFetcher.Core
             "わをんゎ",
         };
 
-        /// <summary>その国がどの行に入るか（0=あ行 … 9=わ行、10=その他）。</summary>
+        /// <summary>その国がどの行に入るか（日本語：0=あ行 … 9=わ行、10=その他 ／ 英語：0=A … 25=Z、26=Other）。</summary>
         public static int RowOf(CountryEntry e)
         {
             if (e.SortGroup != 0 || string.IsNullOrEmpty(e.SortKey)) return OtherRow;
             var c = e.SortKey[0];
+            if (!Lang.Ja)
+            {
+                c = char.ToLowerInvariant(c);
+                return c >= 'a' && c <= 'z' ? c - 'a' : OtherRow;
+            }
             for (int i = 0; i < RowChars.Length; i++)
                 if (RowChars[i].IndexOf(c) >= 0) return i;
             return OtherRow;

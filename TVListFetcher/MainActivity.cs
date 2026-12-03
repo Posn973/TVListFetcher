@@ -61,28 +61,51 @@ namespace TVListFetcher
         private int _currentRow = -1;
 
         // ---- ジャンル（音楽・ニュースなど）の取得状態 ----
+        // 画面ではなくアプリ全体で持つ（言語の切り替えで画面を作り直しても、取り直さずにすぐ表示できる）。
+        // 中身は国コードで持ち、言語に関係しない。表示名は表示するときに今の言語で作る。
         private sealed class GenreState
         {
             public Dictionary<string, List<M3uItem>>? ByCountry;   // 国コード → チャンネル
             public DateTime LoadedAt = DateTime.MinValue;
             public bool Loading;
             public bool Failed;
-            public string Note = "";
+            public Task? LoadTask;                                 // 取得中の処理（重ならないよう、取得中ならこれを待つ）
+            public List<string> FailedSites = new();               // 取得できなかったサイト
+            public bool UsedCache;                                 // 前回保存した一覧を使っている
         }
-        private readonly Dictionary<string, GenreState> _genreStates = new();
+        private static readonly Dictionary<string, GenreState> s_genreStates = new();
         private static readonly TimeSpan GenreFreshFor = TimeSpan.FromMinutes(10);
 
+        /// <summary>ジャンルの取得状態（オンにしているサイトの組み合わせごと）。</summary>
         private GenreState StateOf(Genre g)
         {
-            if (!_genreStates.TryGetValue(g.Id, out var st)) _genreStates[g.Id] = st = new GenreState();
+            var key = _prefs.SourcesSignature + "|" + g.Id;
+            if (!s_genreStates.TryGetValue(key, out var st)) s_genreStates[key] = st = new GenreState();
             return st;
+        }
+
+        /// <summary>見出しの後ろに付ける注意書き（今の言語で作る）。</summary>
+        private static string NoteOf(GenreState st)
+        {
+            if (st.UsedCache)
+                return Lang.T("　※取得できなかったため、前回の一覧を表示しています", "   * Could not get the latest list; showing the previous one");
+            if (st.FailedSites.Count > 0)
+                return Lang.T($"　※{string.Join("・", st.FailedSites)} は取得できませんでした", $"   * Could not get from {string.Join(", ", st.FailedSites)}");
+            return "";
         }
 
         private Genre? CurrentGenre => _mode == CountryMode ? null : GenreCatalog.Find(_mode);
 
+        private bool _createdJa;   // この画面を作ったときの言語（設定で変わったら作り直す）
+
+        /// <summary>表示言語（設定で選んだ言語、無ければ端末の言語）で画面を作る。</summary>
+        protected override void AttachBaseContext(Context? @base) =>
+            base.AttachBaseContext(@base == null ? null : LocaleHelper.Wrap(@base));
+
         protected override void OnCreate(Bundle? savedInstanceState)
         {
             base.OnCreate(savedInstanceState);
+            _createdJa = Lang.Ja;
             SetContentView(Resource.Layout.activity_main);
 
             _prefs = new AppPrefs(this);
@@ -156,7 +179,7 @@ namespace TVListFetcher
 
             // まず保存してある一覧（無ければ内蔵の一覧）を表示し、裏で GitHub から最新の一覧を取る
             foreach (var src in Sources.All) _lists[src] = Sources.LoadOrBuiltIn(FilesDir!.AbsolutePath, src);
-            _txtStatus.Text = "保存済みの一覧を表示しています";
+            _txtStatus.Text = Lang.T("保存済みの一覧を表示しています", "Showing the saved list");
             Render();
 
             _ = RefreshCatalogAsync(manual: false);
@@ -196,7 +219,10 @@ namespace TVListFetcher
             if (CurrentGenre is { } g)
             {
                 var st = StateOf(g);
-                if (!st.Loading && (st.ByCountry == null || DateTime.UtcNow - st.LoadedAt > GenreFreshFor)) _ = LoadGenreAsync(g);
+                // 取得中（前の画面が始めた分も含む）なら、その終わりを待って表示し直す。
+                // まだ無い・古いときは取得する。失敗したときは、すぐに取り直し続けないよう10分待つ（「一覧を更新」ですぐやり直せる）
+                bool stale = DateTime.UtcNow - st.LoadedAt > GenreFreshFor;
+                if (st.Loading || (st.ByCountry == null && !st.Failed) || stale) _ = LoadGenreAsync(g);
                 entries = st.ByCountry == null ? new List<CountryEntry>() : CountryNames.SortEntries(GenreCatalog.Entries(g, st.ByCountry));
             }
             else
@@ -216,7 +242,7 @@ namespace TVListFetcher
         // ---- 国別・ジャンルの選択（左の列／1段目のタブ） ----
 
         private static string ModeLabel(string id) =>
-            id == CountryMode ? "◎ 国別" : GenreCatalog.Find(id)?.Label ?? id;
+            id == CountryMode ? Lang.T("◎ 国別", "◎ Countries") : GenreCatalog.Find(id)?.Label ?? id;
 
         private void RenderModeSelector()
         {
@@ -359,7 +385,7 @@ namespace TVListFetcher
             {
                 var name = e.Display;
                 // 国別の「その他」の行では先頭の「その他 ＞ 」を省く
-                var prefix = "その他" + CountryNames.Separator;
+                var prefix = CountryNames.OtherName + CountryNames.Separator;
                 if (_currentRow == CountryNames.OtherRow && name.StartsWith(prefix, StringComparison.Ordinal))
                     name = name.Substring(prefix.Length);
                 _allAdapter.Add((_favorites.Contains(e.Key) ? "★ " : "　 ") + name);
@@ -367,20 +393,23 @@ namespace TVListFetcher
             _allAdapter.NotifyDataSetChanged();
 
             var label = _currentRow >= 0 ? CountryNames.RowLabels[_currentRow] : "";
-            var hint = _isTv ? "長押し／メニューボタンでお気に入り登録・解除" : "長押しでお気に入り登録・解除";
+            var hint = _isTv
+                ? Lang.T("長押し／メニューボタンでお気に入り登録・解除", "Long-press / Menu button: add or remove favorite")
+                : Lang.T("長押しでお気に入り登録・解除", "Long-press: add or remove favorite");
             if (CurrentGenre is { } g)
             {
                 var st = StateOf(g);
                 if (st.ByCountry == null)
                     _txtAllHeader.Text = st.Failed && !st.Loading
-                        ? $"{g.Label} ― 取得できませんでした（「一覧を更新」でやり直せます）"
-                        : $"{g.Label} ― 世界の{g.Title}チャンネルを取得しています…";
+                        ? Lang.T($"{g.Label} ― 取得できませんでした（「一覧を更新」でやり直せます）", $"{g.Label} ― Could not get the list (press \"Refresh\" to try again)")
+                        : Lang.T($"{g.Label} ― 世界の{g.Title}チャンネルを取得しています…", $"{g.Label} ― Getting {g.Title} channels from around the world…");
                 else
-                    _txtAllHeader.Text = $"{g.Label} ― {label}（{_all.Count}か国）　国を選ぶとその国のチャンネルを再生　{hint}{st.Note}";
+                    _txtAllHeader.Text = Lang.T($"{g.Label} ― {label}（{_all.Count}か国）　国を選ぶとその国のチャンネルを再生　{hint}{NoteOf(st)}",
+                                                 $"{g.Label} ― {label} ({_all.Count} countries)   Select a country to play its channels   {hint}{NoteOf(st)}");
             }
             else
             {
-                _txtAllHeader.Text = $"すべての国・地域 ― {label}（{_all.Count}件）　{hint}";
+                _txtAllHeader.Text = Lang.T($"すべての国・地域 ― {label}（{_all.Count}件）　{hint}", $"All countries ― {label} ({_all.Count})   {hint}");
             }
         }
 
@@ -398,26 +427,42 @@ namespace TVListFetcher
         private async Task LoadGenreAsync(Genre g)
         {
             var st = StateOf(g);
-            if (st.Loading) return;
+            // すでに取得中なら新しく始めず、その結果を待つ（同じ保存ファイルへの書き込みが重ならないように）
+            if (st.LoadTask == null || st.LoadTask.IsCompleted)
+                st.LoadTask = FetchGenreAsync(g, st, FilesDir!.AbsolutePath,
+                                              AppHttp.Http(Updater.CurrentVersion(this)), _prefs.IsSourceEnabled);
+
+            if (!IsDestroyed && _mode == g.Id) RenderCountryList();   // 「取得しています…」を表示
+            try { await st.LoadTask; } catch (Exception) { }
+
+            // 取得が終わったら（成功・失敗にかかわらず）必ず表示し直す。この画面が閉じられていたら何もしない
+            if (IsFinishing || IsDestroyed || _mode != g.Id) return;
+            try { RebuildView(); } catch (Exception) { }
+        }
+
+        /// <summary>実際の取得（画面に依存しない）。どんなエラーでも状態を必ず「取得済み」か「失敗」にして終える。</summary>
+        private static async Task FetchGenreAsync(Genre g, GenreState st, string filesDir, HttpClient http, Func<SourceId, bool> enabled)
+        {
             st.Loading = true;
-            if (_mode == g.Id) RenderCountryList();
             try
             {
-                var (items, failed) = await GenreCatalog.FetchAsync(AppHttp.Http(Updater.CurrentVersion(this)), g, _prefs.IsSourceEnabled);
-                GenreCatalog.SaveCache(FilesDir!.AbsolutePath, g, items);
+                var (items, failed) = await GenreCatalog.FetchAsync(http, g, enabled);
+                try { GenreCatalog.SaveCache(filesDir, g, items); } catch (Exception) { /* 保存できなくても表示は続ける */ }
                 st.ByCountry = GenreCatalog.GroupByCountry(items);
                 st.Failed = false;
-                st.Note = failed.Count > 0 ? $"　※{string.Join("・", failed)} は取得できませんでした" : "";
+                st.UsedCache = false;
+                st.FailedSites = failed;
             }
             catch (Exception)
             {
                 if (st.ByCountry == null)
                 {
-                    var cached = GenreCatalog.LoadCache(FilesDir!.AbsolutePath, g);
+                    List<M3uItem>? cached = null;
+                    try { cached = GenreCatalog.LoadCache(filesDir, g); } catch (Exception) { }
                     if (cached != null)
                     {
                         st.ByCountry = GenreCatalog.GroupByCountry(cached);
-                        st.Note = "　※取得できなかったため、前回の一覧を表示しています";
+                        st.UsedCache = true;
                     }
                     else st.Failed = true;
                 }
@@ -427,7 +472,6 @@ namespace TVListFetcher
                 st.LoadedAt = DateTime.UtcNow; // 失敗してもすぐには取り直さない
                 st.Loading = false;
             }
-            if (_mode == g.Id) RebuildView();
         }
 
         /// <summary>ジャンルの国を選んだとき：その国のチャンネルだけを確かめて渡す。</summary>
@@ -440,7 +484,7 @@ namespace TVListFetcher
             var title = $"{g.Title}{CountryNames.Separator}{GenreCatalog.CountryName(code)}";
 
             var dialog = new AlertDialog.Builder(this)
-                .SetMessage($"「{title}」のチャンネルを用意しています…")!
+                .SetMessage(Lang.T($"「{title}」のチャンネルを用意しています…", $"Preparing \"{title}\" channels…"))!
                 .SetCancelable(false)!
                 .Create()!;
             dialog.Show();
@@ -451,20 +495,20 @@ namespace TVListFetcher
                 var st = StateOf(g);
                 if (st.ByCountry == null || DateTime.UtcNow - st.LoadedAt > GenreFreshFor)
                 {
-                    dialog.SetMessage($"世界の{g.Title}チャンネルの一覧を取得しています…");
+                    dialog.SetMessage(Lang.T($"世界の{g.Title}チャンネルの一覧を取得しています…", $"Getting the list of {g.Title} channels from around the world…"));
                     st.LoadedAt = DateTime.MinValue;
                     await LoadGenreAsync(g);
                 }
 
                 if (st.ByCountry == null || !st.ByCountry.TryGetValue(code, out var items) || items.Count == 0)
-                    throw new InvalidOperationException($"この国の{g.Title}チャンネルは見つかりませんでした");
+                    throw new InvalidOperationException(Lang.T($"この国の{g.Title}チャンネルは見つかりませんでした", $"No {g.Title} channels were found for this country."));
 
                 int deadCount = 0;
                 if (_prefs.CheckStreams)
                 {
                     var http = AppHttp.Http(Updater.CurrentVersion(this));
                     var dead = await StreamChecker.FindDeadAsync(http, items, (done, total) =>
-                        RunOnUiThread(() => dialog.SetMessage($"「{title}」のチャンネルがつながるか確認しています… {done}/{total}")));
+                        RunOnUiThread(() => dialog.SetMessage(Lang.T($"「{title}」のチャンネルがつながるか確認しています… {done}/{total}", $"Checking which \"{title}\" channels are reachable… {done}/{total}"))));
                     deadCount = dead.Count;
                     items = PlaylistMerger.DeadToEnd(items, dead);
                 }
@@ -473,8 +517,10 @@ namespace TVListFetcher
                 _store.SaveIfChanged(entry.Key, bytes, Now());
                 dialog.Dismiss();
 
-                var msg = $"{items.Count}チャンネル";
-                if (_prefs.CheckStreams) msg += deadCount > 0 ? $"（つながらない{deadCount}件は末尾）" : "（すべてつながりました）";
+                var msg = Lang.T($"{items.Count}チャンネル", $"{items.Count} channels");
+                if (_prefs.CheckStreams) msg += deadCount > 0
+                    ? Lang.T($"（つながらない{deadCount}件は末尾）", $" ({deadCount} unreachable moved to the end)")
+                    : Lang.T("（すべてつながりました）", " (all reachable)");
                 Toast.MakeText(this, msg, ToastLength.Long)!.Show();
 
                 _store.MarkPlayed(entry.Key, Now());
@@ -487,20 +533,21 @@ namespace TVListFetcher
                 if (_store.Has(entry.Key))
                 {
                     new AlertDialog.Builder(this)
-                        .SetTitle("取得できませんでした")!
-                        .SetMessage("取得できませんでした。保存済みのリストで再生しますか？")!
-                        .SetPositiveButton("再生する", (s, e) =>
+                        .SetTitle(Lang.T("取得できませんでした", "Could not get the playlist"))!
+                        .SetMessage(Lang.T("取得できませんでした。保存済みのリストで再生しますか？", "Could not get the playlist. Play the saved list instead?"))!
+                        .SetPositiveButton(Lang.T("再生する", "Play"), (s, e) =>
                         {
                             _store.MarkPlayed(entry.Key, Now());
                             PlayerLauncher.Play(this, _prefs, entry.Key, title, null);
                         })!
-                        .SetNegativeButton("やめる", (s, e) => { })!
+                        .SetNegativeButton(Lang.T("やめる", "Cancel"), (s, e) => { })!
                         .Show();
                 }
                 else
                 {
-                    var reason = ex is InvalidOperationException ? ex.Message : "ネットワークの接続を確認してください。";
-                    Updater.ShowMessage(this, "取得できませんでした", $"「{title}」を用意できませんでした。\n{reason}");
+                    var reason = ex is InvalidOperationException ? ex.Message : Lang.T("ネットワークの接続を確認してください。", "Please check your network connection.");
+                    Updater.ShowMessage(this, Lang.T("取得できませんでした", "Could not get the playlist"),
+                        Lang.T($"「{title}」を用意できませんでした。\n{reason}", $"Could not prepare \"{title}\".\n{reason}"));
                 }
             }
             finally
@@ -525,7 +572,9 @@ namespace TVListFetcher
             bool added = _favorites.Toggle(entry.Key);
             _prefs.SaveFavorites(_favorites);
             Render();
-            Toast.MakeText(this, added ? $"「{entry.Display}」をお気に入りに登録しました" : $"「{entry.Display}」をお気に入りから外しました",
+            Toast.MakeText(this, added
+                    ? Lang.T($"「{entry.Display}」をお気に入りに登録しました", $"Added \"{entry.Display}\" to favorites")
+                    : Lang.T($"「{entry.Display}」をお気に入りから外しました", $"Removed \"{entry.Display}\" from favorites"),
                 ToastLength.Short)!.Show();
         }
 
@@ -553,9 +602,14 @@ namespace TVListFetcher
         protected override void OnResume()
         {
             base.OnResume();
+            // 設定で言語を切り替えて戻ってきたら、画面を作り直す
+            if (LocaleHelper.IsJapanese(this) != _createdJa)
+            {
+                Recreate();
+                return;
+            }
             if (_sourcesSig.Length > 0 && _sourcesSig != _prefs.SourcesSignature)
             {
-                _genreStates.Clear(); // サイトが変わったのでジャンルも取り直す
                 Render();
                 _ = RefreshCatalogAsync(manual: false);
             }
@@ -565,7 +619,7 @@ namespace TVListFetcher
 
         private async Task RefreshCatalogAsync(bool manual)
         {
-            _txtStatus.Text = "国の一覧を取得しています…";
+            _txtStatus.Text = Lang.T("国の一覧を取得しています…", "Getting the country list…");
             var http = AppHttp.Http(Updater.CurrentVersion(this));
             var enabled = Sources.All.Where(_prefs.IsSourceEnabled).ToList();
             var failed = new List<string>();
@@ -575,7 +629,7 @@ namespace TVListFetcher
                 try
                 {
                     var keys = await Sources.FetchListAsync(http, src);
-                    Sources.SaveCache(FilesDir!.AbsolutePath, src, keys);
+                    try { Sources.SaveCache(FilesDir!.AbsolutePath, src, keys); } catch (Exception) { /* 保存できなくても使う */ }
                     return (src, keys: (List<string>?)keys);
                 }
                 catch (Exception)
@@ -584,7 +638,9 @@ namespace TVListFetcher
                 }
             }).ToList();
 
-            foreach (var (src, keys) in await Task.WhenAll(tasks))
+            var results = await Task.WhenAll(tasks);
+            if (IsFinishing || IsDestroyed) return; // 言語の切り替えなどで、この画面はもう閉じられた
+            foreach (var (src, keys) in results)
             {
                 if (keys != null) _lists[src] = keys;
                 else failed.Add(Sources.DisplayName(src));
@@ -593,10 +649,11 @@ namespace TVListFetcher
             Render();
             int count = _countryEntries.Count;
             _txtStatus.Text = failed.Count == 0
-                ? $"国の一覧を更新しました（{count}か国・地域）"
-                : $"国の一覧を更新しました（{count}か国・地域）　※{string.Join("・", failed)} は取得できず、保存済みの一覧を使っています";
+                ? Lang.T($"国の一覧を更新しました（{count}か国・地域）", $"Country list updated ({count} countries)")
+                : Lang.T($"国の一覧を更新しました（{count}か国・地域）　※{string.Join("・", failed)} は取得できず、保存済みの一覧を使っています",
+                         $"Country list updated ({count} countries)   * Could not get from {string.Join(", ", failed)}; using the saved list");
             if (manual && failed.Count > 0)
-                Toast.MakeText(this, $"{string.Join("・", failed)} から国の一覧を取得できませんでした", ToastLength.Long)!.Show();
+                Toast.MakeText(this, Lang.T($"{string.Join("・", failed)} から国の一覧を取得できませんでした", $"Could not get the country list from {string.Join(", ", failed)}"), ToastLength.Long)!.Show();
         }
 
         // ---------------- プレイリストの取得と再生 ----------------
@@ -612,7 +669,7 @@ namespace TVListFetcher
             _busy = true;
 
             var dialog = new AlertDialog.Builder(this)
-                .SetMessage($"「{entry.Display}」のプレイリストを取得しています…")!
+                .SetMessage(Lang.T($"「{entry.Display}」のプレイリストを取得しています…", $"Getting the \"{entry.Display}\" playlist…"))!
                 .SetCancelable(false)!
                 .Create()!;
             dialog.Show();
@@ -620,7 +677,7 @@ namespace TVListFetcher
             try
             {
                 var urls = UnifiedCatalog.SourceUrls(entry, _prefs.IsSourceEnabled);
-                if (urls.Count == 0) throw new InvalidOperationException("オンにしているサイトにこの国はありません");
+                if (urls.Count == 0) throw new InvalidOperationException(Lang.T("オンにしているサイトにこの国はありません", "None of the enabled sites has this country."));
 
                 // 1) オンにしているサイトから同時に取得
                 var http = AppHttp.Http(Updater.CurrentVersion(this));
@@ -639,19 +696,19 @@ namespace TVListFetcher
 
                 var failed = results.Where(r => r.Items == null).Select(r => Sources.DisplayName(r.Source)).Distinct().ToList();
                 var ok = results.Where(r => r.Items != null).Select(r => r.Items!).ToList(); // 優先順のまま
-                if (ok.Count == 0) throw new InvalidDataException("どのサイトからも取得できませんでした");
+                if (ok.Count == 0) throw new InvalidDataException(Lang.T("どのサイトからも取得できませんでした", "Could not get it from any site."));
 
                 // 2) 1本にまとめる（同じ URL は1つだけ）
                 var merged = PlaylistMerger.Merge(ok);
-                if (merged.Count == 0) throw new InvalidDataException("チャンネルがありませんでした");
+                if (merged.Count == 0) throw new InvalidDataException(Lang.T("チャンネルがありませんでした", "There were no channels."));
 
                 // 3) つながるか確かめて、つながらないものを末尾へ
                 int deadCount = 0;
                 if (_prefs.CheckStreams)
                 {
-                    dialog.SetMessage($"「{entry.Display}」のチャンネルがつながるか確認しています…");
+                    dialog.SetMessage(Lang.T($"「{entry.Display}」のチャンネルがつながるか確認しています…", $"Checking which \"{entry.Display}\" channels are reachable…"));
                     var dead = await StreamChecker.FindDeadAsync(http, merged, (done, total) =>
-                        RunOnUiThread(() => dialog.SetMessage($"「{entry.Display}」のチャンネルがつながるか確認しています… {done}/{total}")));
+                        RunOnUiThread(() => dialog.SetMessage(Lang.T($"「{entry.Display}」のチャンネルがつながるか確認しています… {done}/{total}", $"Checking which \"{entry.Display}\" channels are reachable… {done}/{total}"))));
                     deadCount = dead.Count;
                     merged = PlaylistMerger.DeadToEnd(merged, dead);
                 }
@@ -660,9 +717,11 @@ namespace TVListFetcher
                 _store.SaveIfChanged(entry.Key, bytes, Now());
                 dialog.Dismiss();
 
-                var msg = $"{merged.Count}チャンネル";
-                if (_prefs.CheckStreams) msg += deadCount > 0 ? $"（つながらない{deadCount}件は末尾）" : "（すべてつながりました）";
-                if (failed.Count > 0) msg += $"\n{string.Join("・", failed)} からは取得できませんでした";
+                var msg = Lang.T($"{merged.Count}チャンネル", $"{merged.Count} channels");
+                if (_prefs.CheckStreams) msg += deadCount > 0
+                    ? Lang.T($"（つながらない{deadCount}件は末尾）", $" ({deadCount} unreachable moved to the end)")
+                    : Lang.T("（すべてつながりました）", " (all reachable)");
+                if (failed.Count > 0) msg += Lang.T($"\n{string.Join("・", failed)} からは取得できませんでした", $"\nCould not get from {string.Join(", ", failed)}");
                 Toast.MakeText(this, msg, ToastLength.Long)!.Show();
                 PlayStored(entry);
             }
@@ -672,17 +731,17 @@ namespace TVListFetcher
                 if (_store.Has(entry.Key))
                 {
                     new AlertDialog.Builder(this)
-                        .SetTitle("取得できませんでした")!
-                        .SetMessage("取得できませんでした。保存済みのリストで再生しますか？")!
-                        .SetPositiveButton("再生する", (s, e) => PlayStored(entry))!
-                        .SetNegativeButton("やめる", (s, e) => { })!
+                        .SetTitle(Lang.T("取得できませんでした", "Could not get the playlist"))!
+                        .SetMessage(Lang.T("取得できませんでした。保存済みのリストで再生しますか？", "Could not get the playlist. Play the saved list instead?"))!
+                        .SetPositiveButton(Lang.T("再生する", "Play"), (s, e) => PlayStored(entry))!
+                        .SetNegativeButton(Lang.T("やめる", "Cancel"), (s, e) => { })!
                         .Show();
                 }
                 else
                 {
-                    var reason = ex is InvalidOperationException ? ex.Message : "ネットワークの接続を確認してください。";
-                    Updater.ShowMessage(this, "取得できませんでした",
-                        $"「{entry.Display}」のプレイリストを取得できませんでした。\n{reason}");
+                    var reason = ex is InvalidOperationException ? ex.Message : Lang.T("ネットワークの接続を確認してください。", "Please check your network connection.");
+                    Updater.ShowMessage(this, Lang.T("取得できませんでした", "Could not get the playlist"),
+                        Lang.T($"「{entry.Display}」のプレイリストを取得できませんでした。\n{reason}", $"Could not get the \"{entry.Display}\" playlist.\n{reason}"));
                 }
             }
             finally

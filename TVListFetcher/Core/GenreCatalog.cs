@@ -14,7 +14,9 @@ namespace TVListFetcher.Core
     public sealed class Genre
     {
         public string Id { get; init; } = "";          // music など（キーに使う）
-        public string Title { get; init; } = "";       // 画面に出す名前
+        public string TitleJa { get; init; } = "";     // 画面に出す名前（日本語）
+        public string TitleEn { get; init; } = "";     // 画面に出す名前（英語）
+        public string Title => Lang.T(TitleJa, TitleEn);
         public string Icon { get; init; } = "";        // 名前の前に付ける記号
         public string[] FreeTvNames { get; init; } = Array.Empty<string>();   // Free-TV の zz_ ファイル
         public string[] NexonicCategories { get; init; } = Array.Empty<string>();
@@ -34,17 +36,17 @@ namespace TVListFetcher.Core
 
         public static readonly Genre[] All =
         {
-            new() { Id = "music",   Title = "音楽",         Icon = "♪", FreeTvNames = new[] { "zz_music_en" },
+            new() { Id = "music",   TitleJa = "音楽", TitleEn = "Music", Icon = "♪", FreeTvNames = new[] { "zz_music_en" },
                     NexonicCategories = new[] { "music" },  IptvOrgCategories = new[] { "music" } },
-            new() { Id = "news",    Title = "ニュース",     Icon = "◆", FreeTvNames = new[] { "zz_news_en", "zz_news_ar", "zz_news_es" },
+            new() { Id = "news",    TitleJa = "ニュース", TitleEn = "News", Icon = "◆", FreeTvNames = new[] { "zz_news_en", "zz_news_ar", "zz_news_es" },
                     NexonicCategories = new[] { "news" },   IptvOrgCategories = new[] { "news" } },
-            new() { Id = "sports",  Title = "スポーツ",     Icon = "●",
+            new() { Id = "sports",  TitleJa = "スポーツ", TitleEn = "Sports", Icon = "●",
                     NexonicCategories = new[] { "sports" }, IptvOrgCategories = new[] { "sports" } },
-            new() { Id = "anime",   Title = "アニメ・キッズ", Icon = "★",
+            new() { Id = "anime",   TitleJa = "アニメ・キッズ", TitleEn = "Anime & Kids", Icon = "★",
                     NexonicCategories = new[] { "kids" },   IptvOrgCategories = new[] { "animation", "kids" } },
-            new() { Id = "movies",  Title = "映画",         Icon = "▶", FreeTvNames = new[] { "zz_movies" },
+            new() { Id = "movies",  TitleJa = "映画", TitleEn = "Movies", Icon = "▶", FreeTvNames = new[] { "zz_movies" },
                     NexonicCategories = new[] { "movies" }, IptvOrgCategories = new[] { "movies" } },
-            new() { Id = "weather", Title = "天気",         Icon = "☀",
+            new() { Id = "weather", TitleJa = "天気", TitleEn = "Weather", Icon = "☀",
                     NexonicCategories = new[] { "weather" }, IptvOrgCategories = new[] { "weather" } },
         };
 
@@ -115,8 +117,8 @@ namespace TVListFetcher.Core
         private static string Normalize(string code) => code == "gb" ? "uk" : code;
 
         public static string CountryName(string code) =>
-            code == UnknownCode ? "国不明"
-            : IsoCountries.Names.TryGetValue(code, out var n) ? n.Name
+            code == UnknownCode ? Lang.T("国不明", "Unknown country")
+            : IsoCountries.TryGet(code, out var name, out _) ? name
             : code.ToUpperInvariant();
 
         /// <summary>国ごとに分ける（国コード → チャンネル）。</summary>
@@ -130,13 +132,13 @@ namespace TVListFetcher.Core
         public static List<CountryEntry> Entries(Genre g, Dictionary<string, List<M3uItem>> byCountry) =>
             byCountry.Select(kv =>
             {
-                var known = IsoCountries.Names.TryGetValue(kv.Key, out var n);
+                var known = IsoCountries.TryGet(kv.Key, out _, out var sortKey);
                 return new CountryEntry
                 {
                     Key = KeyFor(g, kv.Key),
-                    Display = $"{CountryName(kv.Key)}（{kv.Value.Count}）",
+                    Display = Lang.T($"{CountryName(kv.Key)}（{kv.Value.Count}）", $"{CountryName(kv.Key)} ({kv.Value.Count})"),
                     SortGroup = known ? 0 : (kv.Key == UnknownCode ? 2 : 1),
-                    SortKey = known ? n.Yomi : kv.Key,
+                    SortKey = known ? sortKey : kv.Key,
                 };
             }).ToList();
 
@@ -145,7 +147,7 @@ namespace TVListFetcher.Core
             HttpClient http, Genre g, Func<SourceId, bool> enabled, CancellationToken ct = default)
         {
             var urls = Urls(g, enabled);
-            if (urls.Count == 0) throw new InvalidOperationException("オンにしているサイトには、このジャンルがありません");
+            if (urls.Count == 0) throw new InvalidOperationException(Lang.T("オンにしているサイトには、このジャンルがありません", "None of the enabled sites has this genre."));
             var results = await Task.WhenAll(urls.Select(async u =>
             {
                 try
@@ -163,7 +165,7 @@ namespace TVListFetcher.Core
 
             var failed = results.Where(r => r.Items == null).Select(r => Sources.DisplayName(r.Source)).Distinct().ToList();
             var ok = results.Where(r => r.Items != null).Select(r => r.Items!).ToList();
-            if (ok.Count == 0) throw new InvalidDataException("どのサイトからも取得できませんでした");
+            if (ok.Count == 0) throw new InvalidDataException(Lang.T("どのサイトからも取得できませんでした", "Could not get it from any site."));
             return (PlaylistMerger.Merge(ok), failed);
         }
 
@@ -173,7 +175,7 @@ namespace TVListFetcher.Core
         public static void SaveCache(string filesDir, Genre g, List<M3uItem> items)
         {
             var path = CachePath(filesDir, g);
-            var tmp = path + ".tmp";
+            var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp"; // 同時に保存してもぶつからないよう毎回別の名前
             File.WriteAllText(tmp, PlaylistMerger.Build(items), new UTF8Encoding(false));
             File.Move(tmp, path, true);
         }

@@ -1,5 +1,7 @@
 # TVList Fetcher
 
+**[English](README_en.md)** | 日本語
+
 3つのサイト（[Free-TV/IPTV](https://github.com/Free-TV/IPTV)、[Nexonic IPTV](https://github.com/nexonic-technologies/nexonic-iptv)、
 [iptv-org](https://github.com/iptv-org/iptv)）から国別のテレビ・プレイリストを取得して1本にまとめ、
 Stick Player などのプレイヤーに渡して再生するランチャーアプリです。
@@ -8,6 +10,7 @@ Fire TV（リモコン操作）とスマホ（タッチ操作）の両方で使�
 - パッケージ名：`io.github.posn973.tvlistfetcher`
 - 対応：Fire TV Stick 4K Max（第1世代・第2世代）、Android 12 以降のスマホ
 - 1本の apk に 32bit（Fire TV）と 64bit（スマホ）の両方が入っています
+- 表示言語：端末の言語が日本語なら日本語、それ以外は英語（英語のときは国を A〜Z で分けます）。設定から切り替えることもできます
 
 ## 使い方
 
@@ -45,6 +48,7 @@ Fire TV（リモコン操作）とスマホ（タッチ操作）の両方で使�
 
 | 項目 | 内容 |
 |---|---|
+| 言語 | 日本語のときは「English」、英語のときは「日本語」ボタン。押すと切り替わります（端末と同じ言語を選ぶと自動に戻ります） |
 | 取得するサイト | Free-TV・Nexonic・iptv-org をそれぞれオン・オフ（最低1つはオン） |
 | つながるか確かめる | オンのとき、つながらないチャンネルを末尾に回す |
 | プレイヤーをクリア | 「常時」で選んだプレイヤーを解除し、次の再生で選び直します |

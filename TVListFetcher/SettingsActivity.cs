@@ -8,7 +8,7 @@ namespace TVListFetcher
 {
     [Activity(
         Name = "io.github.posn973.tvlistfetcher.SettingsActivity",
-        Label = "設定",
+        Label = "@string/title_settings",
         Theme = "@style/AppTheme",
         Exported = false,
         ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout
@@ -20,6 +20,9 @@ namespace TVListFetcher
         private TextView _txtStore = null!;
         private Button _btnPassMode = null!;
 
+        protected override void AttachBaseContext(Android.Content.Context? @base) =>
+            base.AttachBaseContext(@base == null ? null : LocaleHelper.Wrap(@base));
+
         protected override void OnCreate(Bundle? savedInstanceState)
         {
             base.OnCreate(savedInstanceState);
@@ -29,7 +32,7 @@ namespace TVListFetcher
             _txtPlayer = FindViewById<TextView>(Resource.Id.txtPlayer)!;
             _txtStore = FindViewById<TextView>(Resource.Id.txtStore)!;
             _btnPassMode = FindViewById<Button>(Resource.Id.btnPassMode)!;
-            FindViewById<TextView>(Resource.Id.txtVersion)!.Text = $"バージョン {Updater.CurrentVersion(this)}";
+            FindViewById<TextView>(Resource.Id.txtVersion)!.Text = Lang.T($"バージョン {Updater.CurrentVersion(this)}", $"Version {Updater.CurrentVersion(this)}");
 
             // 取得するサイトのオン・オフ（全部オフにはできない）
             BindSource(Resource.Id.chkFreeTv, SourceId.FreeTv);
@@ -40,10 +43,19 @@ namespace TVListFetcher
             chkCheck.Checked = _prefs.CheckStreams;
             chkCheck.CheckedChange += (s, e) => _prefs.CheckStreams = e.IsChecked;
 
+            // 言語の切り替え：日本語のときは「English」、英語のときは「日本語」と表示し、押すと切り替える
+            var btnLanguage = FindViewById<Button>(Resource.Id.btnLanguage)!;
+            btnLanguage.Text = Lang.Ja ? "English" : "日本語";
+            btnLanguage.Click += (s, e) =>
+            {
+                LocaleHelper.SetJapanese(this, !Lang.Ja);
+                Recreate(); // この画面をすぐ新しい言語で作り直す（メイン画面は戻ったときに作り直す）
+            };
+
             FindViewById<Button>(Resource.Id.btnClearPlayer)!.Click += (s, e) =>
             {
                 _prefs.ClearPlayer();
-                Toast.MakeText(this, "プレイヤーをクリアしました。次の再生でプレイヤーを選び直せます", ToastLength.Long)!.Show();
+                Toast.MakeText(this, Lang.T("プレイヤーをクリアしました。次の再生でプレイヤーを選び直せます", "Player cleared. You can choose a player again next time."), ToastLength.Long)!.Show();
                 Refresh();
             };
 
@@ -56,15 +68,15 @@ namespace TVListFetcher
             FindViewById<Button>(Resource.Id.btnClearStore)!.Click += (s, e) =>
             {
                 new AlertDialog.Builder(this)
-                    .SetTitle("プレイリストのクリア")!
-                    .SetMessage("保存したプレイリストをすべて消します。\n（お気に入りとプレイヤーの設定は残ります）\nよろしいですか？")!
-                    .SetPositiveButton("消す", (s2, e2) =>
+                    .SetTitle(Lang.T("プレイリストのクリア", "Clear playlists"))!
+                    .SetMessage(Lang.T("保存したプレイリストをすべて消します。\n（お気に入りとプレイヤーの設定は残ります）\nよろしいですか？", "Delete all saved playlists?\n(Favorites and the player setting are kept.)"))!
+                    .SetPositiveButton(Lang.T("消す", "Delete"), (s2, e2) =>
                     {
                         new PlaylistStore(FilesDir!.AbsolutePath).ClearAll();
-                        Toast.MakeText(this, "保存したプレイリストを消しました", ToastLength.Short)!.Show();
+                        Toast.MakeText(this, Lang.T("保存したプレイリストを消しました", "Saved playlists deleted"), ToastLength.Short)!.Show();
                         Refresh();
                     })!
-                    .SetNegativeButton("やめる", (s2, e2) => { })!
+                    .SetNegativeButton(Lang.T("やめる", "Cancel"), (s2, e2) => { })!
                     .Show();
             };
 
@@ -83,7 +95,7 @@ namespace TVListFetcher
                 if (!e.IsChecked && Sources.All.Count(_prefs.IsSourceEnabled) <= 1)
                 {
                     chk.Checked = true; // 最後の1つは外せない
-                    Toast.MakeText(this, "少なくとも1つのサイトをオンにしてください", ToastLength.Short)!.Show();
+                    Toast.MakeText(this, Lang.T("少なくとも1つのサイトをオンにしてください", "Please keep at least one site on"), ToastLength.Short)!.Show();
                     return;
                 }
                 _prefs.SetSourceEnabled(src, e.IsChecked);
@@ -99,12 +111,13 @@ namespace TVListFetcher
         private void Refresh()
         {
             _txtPlayer.Text = string.IsNullOrEmpty(_prefs.PlayerPackage)
-                ? "いつも使うプレイヤー：未設定（再生のたびに選びます）"
-                : $"いつも使うプレイヤー：{_prefs.PlayerLabel}";
+                ? Lang.T("いつも使うプレイヤー：未設定（再生のたびに選びます）", "Default player: not set (you choose each time)")
+                : Lang.T($"いつも使うプレイヤー：{_prefs.PlayerLabel}", $"Default player: {_prefs.PlayerLabel}");
             _btnPassMode.Text = _prefs.PassMode == AppPrefs.PassFile
-                ? "渡し方：保存したファイル（標準）"
-                : "渡し方：GitHub の URL";
-            _txtStore.Text = $"保存しているプレイリスト：{new PlaylistStore(FilesDir!.AbsolutePath).Count}件（最大{PlaylistStore.DefaultMaxCount}件）";
+                ? Lang.T("渡し方：保存したファイル（標準）", "Pass as: saved file (default)")
+                : Lang.T("渡し方：GitHub の URL", "Pass as: GitHub URL");
+            var storeCount = new PlaylistStore(FilesDir!.AbsolutePath).Count;
+            _txtStore.Text = Lang.T($"保存しているプレイリスト：{storeCount}件（最大{PlaylistStore.DefaultMaxCount}件）", $"Saved playlists: {storeCount} (up to {PlaylistStore.DefaultMaxCount})");
         }
     }
 }
