@@ -112,7 +112,8 @@ dotnet publish -c Release
 
 ## アイコン
 
-`TVListFetcher/Resources` にある次のファイルを、自作のアイコンに差し替えてください（今は仮のものです）。
+自作のアイコンです。元の画像は `icon_src` フォルダー（正方形 `icon_square.png`、横長 `banner_wide.png`）にあり、
+`TVListFetcher/Resources` の次のファイルはそこから縮小して作っています。
 
 | ファイル | 大きさ |
 |---|---|
