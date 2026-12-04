@@ -26,6 +26,8 @@ namespace TVListFetcher
         private PlaylistStore _store = null!;
         // サイトごとの国の一覧（取得分 → 保存分 → 内蔵分）と、それを国ごとにまとめたもの
         private readonly Dictionary<SourceId, List<string>> _lists = new();
+        private TopicCatalog.State _topics = new();
+        private bool _refreshing;
         private Dictionary<string, CountryEntry> _byKey = new();
         private List<CountryEntry> _countryEntries = new();   // 国別（五十音順）
         private string _sourcesSig = "";
@@ -179,6 +181,7 @@ namespace TVListFetcher
 
             // まず保存してある一覧（無ければ内蔵の一覧）を表示し、裏で GitHub から最新の一覧を取る
             foreach (var src in Sources.All) _lists[src] = Sources.LoadOrBuiltIn(FilesDir!.AbsolutePath, src);
+            _topics = TopicCatalog.Load(FilesDir!.AbsolutePath);
             _txtStatus.Text = Lang.T("保存済みの一覧を表示しています", "Showing the saved list");
             Render();
 
@@ -194,7 +197,8 @@ namespace TVListFetcher
             // オンにしているサイトの一覧だけを、国ごとに1件にまとめる
             _sourcesSig = _prefs.SourcesSignature;
             List<string>? ListIf(SourceId src) => _prefs.IsSourceEnabled(src) ? _lists[src] : null;
-            var entries = UnifiedCatalog.Build(ListIf(SourceId.FreeTv), ListIf(SourceId.Nexonic), ListIf(SourceId.IptvOrg));
+            var entries = UnifiedCatalog.Build(ListIf(SourceId.FreeTv), ListIf(SourceId.Nexonic), ListIf(SourceId.IptvOrg),
+                _prefs.IsSourceEnabled(SourceId.GitHubTopics) ? _topics.Countries : null);
             _byKey = entries.ToDictionary(e => e.Key);
             _countryEntries = CountryNames.SortEntries(entries);
 
@@ -627,9 +631,13 @@ namespace TVListFetcher
 
         private async Task RefreshCatalogAsync(bool manual)
         {
+            if (_refreshing) return;
+            _refreshing = true;
+            try
+            {
             _txtStatus.Text = Lang.T("国の一覧を取得しています…", "Getting the country list…");
             var http = AppHttp.Http(Updater.CurrentVersion(this));
-            var enabled = Sources.All.Where(_prefs.IsSourceEnabled).ToList();
+            var enabled = Sources.All.Where(s => s != SourceId.GitHubTopics && _prefs.IsSourceEnabled(s)).ToList();
             var failed = new List<string>();
 
             var tasks = enabled.Select(async src =>
@@ -662,6 +670,28 @@ namespace TVListFetcher
                          $"Country list updated ({count} countries)   * Could not get from {string.Join(", ", failed)}; using the saved list");
             if (manual && failed.Count > 0)
                 Toast.MakeText(this, Lang.T($"{string.Join("・", failed)} から国の一覧を取得できませんでした", $"Could not get the country list from {string.Join(", ", failed)}"), ToastLength.Long)!.Show();
+            if (_prefs.IsSourceEnabled(SourceId.GitHubTopics))
+            {
+                _txtStatus.Text += Lang.T("　追加リストを探索しています…", "   Discovering additional lists…");
+                try
+                {
+                    _topics = await TopicCatalog.RefreshAsync(http, FilesDir!.AbsolutePath);
+                    if (IsFinishing || IsDestroyed) return;
+                    Render();
+                    _txtStatus.Text = Lang.T(
+                        $"{_countryEntries.Count}か国・地域／追加リスト候補 {_topics.Playlists.Count}件（未確認 {_topics.Pending}件）。一覧を更新すると探索を続けます。",
+                        $"{_countryEntries.Count} countries / {_topics.Playlists.Count} candidate lists ({_topics.Pending} pending). Refresh to continue discovery.");
+                    if (_topics.Failures.Count > 0 || failed.Count > 0)
+                        _txtStatus.Text += Lang.T("　※一部を取得できませんでした。取得済みの情報を使っています。", "   * Some requests failed; using available data.");
+                }
+                catch (Exception)
+                {
+                    if (!IsFinishing && !IsDestroyed)
+                        _txtStatus.Text += Lang.T("　追加リストは更新できませんでした。", "   Could not refresh additional lists.");
+                }
+            }
+            }
+            finally { _refreshing = false; }
         }
 
         // ---------------- プレイリストの取得と再生 ----------------
@@ -685,7 +715,8 @@ namespace TVListFetcher
             try
             {
                 var urls = UnifiedCatalog.SourceUrls(entry, _prefs.IsSourceEnabled);
-                if (urls.Count == 0) throw new InvalidOperationException(Lang.T("オンにしているサイトにこの国はありません", "None of the enabled sites has this country."));
+                var useTopics = _prefs.IsSourceEnabled(SourceId.GitHubTopics) && _topics.Countries.Contains(entry.Key);
+                if (urls.Count == 0 && !useTopics) throw new InvalidOperationException(Lang.T("オンにしているサイトにこの国はありません", "None of the enabled sites has this country."));
 
                 // 1) オンにしているサイトから同時に取得
                 var http = AppHttp.Http(Updater.CurrentVersion(this));
@@ -704,6 +735,12 @@ namespace TVListFetcher
 
                 var failed = results.Where(r => r.Items == null).Select(r => Sources.DisplayName(r.Source)).Distinct().ToList();
                 var ok = results.Where(r => r.Items != null).Select(r => r.Items!).ToList(); // 優先順のまま
+                if (useTopics)
+                {
+                    var additional = await TopicCatalog.FetchCountryAsync(http, _topics, entry.Key);
+                    if (additional.Items.Count > 0) ok.Add(additional.Items);
+                    if (additional.Failed.Count > 0) failed.Add(Sources.DisplayName(SourceId.GitHubTopics));
+                }
                 if (ok.Count == 0) throw new InvalidDataException(Lang.T("どのサイトからも取得できませんでした", "Could not get it from any site."));
 
                 // 2) 1本にまとめる（同じ URL は1つだけ）

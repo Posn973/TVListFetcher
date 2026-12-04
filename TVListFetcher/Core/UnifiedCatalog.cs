@@ -13,7 +13,8 @@ namespace TVListFetcher.Core
         public const string ExtraPrefix = "x_";
 
         public static List<CountryEntry> Build(
-            IEnumerable<string>? freeTv, IEnumerable<string>? nexonic, IEnumerable<string>? iptvOrg)
+            IEnumerable<string>? freeTv, IEnumerable<string>? nexonic, IEnumerable<string>? iptvOrg,
+            IEnumerable<string>? topics = null)
         {
             var ft = new Dictionary<string, List<string>>();   // キー → Free-TV の名前（香港のように2つある国もある）
             var nx = new HashSet<string>();
@@ -29,7 +30,7 @@ namespace TVListFetcher.Core
             foreach (var c in nexonic ?? Enumerable.Empty<string>()) nx.Add(c);
             foreach (var c in iptvOrg ?? Enumerable.Empty<string>()) io.Add(c);
 
-            var keys = ft.Keys.Concat(nx).Concat(io).Distinct();
+            var keys = ft.Keys.Concat(nx).Concat(io).Concat(topics ?? Enumerable.Empty<string>()).Distinct();
             var result = new List<CountryEntry>();
             foreach (var key in keys)
             {
@@ -52,6 +53,8 @@ namespace TVListFetcher.Core
         /// <summary>キーから表示名などを決める（サイトの情報がまだ無いお気に入りの表示にも使う）。</summary>
         public static CountryEntry DescribeKey(string key, IReadOnlyList<string>? freeTvNames = null)
         {
+            if (key == TopicCatalog.UnknownKey)
+                return new CountryEntry { Key = key, Display = Lang.T("国不明", "Unknown country"), SortGroup = 2, SortKey = "zz_topics_unknown" };
             if (key.StartsWith(ExtraPrefix, StringComparison.Ordinal))
             {
                 var d = CountryNames.Describe(key.Substring(ExtraPrefix.Length));

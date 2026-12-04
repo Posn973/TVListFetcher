@@ -51,7 +51,7 @@ namespace TVListFetcher.Core
         /// <summary>優先順に並んだリストを合わせる。同じ URL は先に出てきたほうだけ残す。</summary>
         public static List<M3uItem> Merge(IEnumerable<List<M3uItem>> listsInPriorityOrder)
         {
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             var result = new List<M3uItem>();
             foreach (var list in listsInPriorityOrder)
                 foreach (var item in list)
@@ -59,7 +59,12 @@ namespace TVListFetcher.Core
             return result;
         }
 
-        private static string NormalizeUrl(string url) => url.Trim().TrimEnd('/');
+        private static string NormalizeUrl(string url)
+        {
+            url = url.Trim();
+            // ホスト名は大文字小文字を区別しないが、パス・クエリ・末尾の / は区別する。
+            return Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.AbsoluteUri : url;
+        }
 
         /// <summary>つながらなかったチャンネルを末尾に回す（それぞれの中の順番は変えない）。</summary>
         public static List<M3uItem> DeadToEnd(List<M3uItem> items, ISet<string> deadUrls) =>

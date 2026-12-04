@@ -89,3 +89,13 @@ because the in-app updater uses this name to find the version.
 
 The channel lists are published by Free-TV/IPTV, Nexonic IPTV and iptv-org and are downloaded each time.
 This app does not contain any channel data or video. Whether a stream can be watched depends on its provider.
+
+## Additional GitHub Topics lists
+
+The new **GitHub Topics** source (enabled by default) discovers M3U/M3U8 files recursively in repositories listed under `iptv`, `iptv-playlist`, and `tv-channels`, plus direct HTTP(S) playlist links in their root README.md. Repositories and playlist URLs are deduplicated. Country filenames and channel `tvg-country` / `tvg-id` metadata determine the country; unclassified channels remain under **Unknown country**. Mixed lists are filtered to the selected country. Existing sources retain priority. Stream URL paths and queries remain case-sensitive when merging.
+
+Discovery is incremental: each refresh reads one page per topic, up to 12 repository trees and 12 mixed lists, with a 60-second overall budget. Page positions and pending candidates are saved. Use **Refresh** again to continue. Candidate counts do not mean verified playable lists. Country-specific files are validated on playback. Previously obtained data survives request failures and rate limits. Repositories are revisited after seven days and mixed-list metadata after one day; playlist bodies are fetched again on playback.
+
+The additional source currently applies to the country view; genre tabs retain their existing three providers. Use file handoff for the merged result: URL handoff retains the original first-provider behavior. Authenticated lists, script-generated resources without direct links, custom TXT formats, extensionless external APIs, and links beyond the root README are not discovered. HLS segment/variant manifests and HTML errors are rejected. Responses over 16 MiB and truncated GitHub trees are reported as failed.
+
+Regression checks: `dotnet run --project Tests/Tests.csproj`. Add `-- --live` to test live discovery and Japan playlist downloads.

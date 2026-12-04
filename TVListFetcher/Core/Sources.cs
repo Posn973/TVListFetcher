@@ -15,28 +15,31 @@ namespace TVListFetcher.Core
     public enum SourceId
     {
         FreeTv = 0,   // Free-TV/IPTV（日本語のチャンネル名が多い）
-        Nexonic = 1,  // Nexonic IPTV（公式の無料配信のみ・自動確認つき）
+        Nexonic = 1,  // Nexonic IPTV（配信・自動確認つき）
         IptvOrg = 2,  // iptv-org（件数が最も多い・毎日更新）
+        GitHubTopics = 3,
     }
 
     /// <summary>サイトごとの URL と、国の一覧の取り出し方。</summary>
     public static class Sources
     {
-        public static readonly SourceId[] All = { SourceId.FreeTv, SourceId.Nexonic, SourceId.IptvOrg };
+        public static readonly SourceId[] All = { SourceId.FreeTv, SourceId.Nexonic, SourceId.IptvOrg, SourceId.GitHubTopics };
 
         public static string DisplayName(SourceId s) => s switch
         {
             SourceId.FreeTv => "Free-TV",
             SourceId.Nexonic => "Nexonic",
             SourceId.IptvOrg => "iptv-org",
+            SourceId.GitHubTopics => "GitHub Topics",
             _ => s.ToString(),
         };
 
         public static string Description(SourceId s) => s switch
         {
-            SourceId.FreeTv => Lang.T("github.com/Free-TV/IPTV（無料放送のみ）", "github.com/Free-TV/IPTV (free-to-air only)"),
+            SourceId.FreeTv => Lang.T("github.com/Free-TV/IPTV（配信放送）", "github.com/Free-TV/IPTV (free-to-air only)"),
             SourceId.Nexonic => Lang.T("github.com/nexonic-technologies/nexonic-iptv（公式配信のみ・1日3回確認）", "github.com/nexonic-technologies/nexonic-iptv (official streams only, checked 3 times a day)"),
             SourceId.IptvOrg => Lang.T("github.com/iptv-org/iptv（件数が最多・毎日更新）", "github.com/iptv-org/iptv (largest list, updated daily)"),
+            SourceId.GitHubTopics => Lang.T("iptv / iptv-playlist / tv-channels の追加リスト（更新ごとに順次探索）", "Additional lists from iptv / iptv-playlist / tv-channels (discovered progressively on refresh)"),
             _ => "",
         };
 
@@ -113,6 +116,7 @@ namespace TVListFetcher.Core
         {
             SourceId.FreeTv => "countries.txt",          // 以前の版と同じ名前
             SourceId.IptvOrg => "countries_iptvorg.txt",
+            SourceId.GitHubTopics => "countries_topics.txt",
             _ => "countries_nexonic.txt",
         });
 
@@ -141,6 +145,7 @@ namespace TVListFetcher.Core
         {
             SourceId.FreeTv => CountryCatalog.BuiltInKeys,
             SourceId.IptvOrg => BuiltInIptvOrg,
+            SourceId.GitHubTopics => Array.Empty<string>(),
             _ => BuiltInNexonic,
         };
 
