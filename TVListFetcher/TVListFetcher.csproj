@@ -12,8 +12,8 @@
     <ApplicationId>io.github.posn973.tvlistfetcher</ApplicationId>
     <ApplicationTitle>TVList Fetcher</ApplicationTitle>
     <!-- 版番号：更新するときはこの2つを上げる（表示用の版番号と、毎回1ずつ増やす内部番号） -->
-    <ApplicationDisplayVersion>1.0.2</ApplicationDisplayVersion>
-    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0.3</ApplicationDisplayVersion>
+    <ApplicationVersion>4</ApplicationVersion>
 
     <!-- Fire TV（32bit）とスマホ（64bit）の両方で動く1本の apk にする -->
     <RuntimeIdentifiers>android-arm;android-arm64</RuntimeIdentifiers>

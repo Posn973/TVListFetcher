@@ -55,6 +55,7 @@ It works with a remote control (Fire TV) and with touch (phones).
 | Language | Shows "日本語" in English and "English" in Japanese. Press it to switch (choosing the device language returns to automatic) |
 | Sites to use | Turn Free-TV, Nexonic and iptv-org on or off (at least one must be on) |
 | Check reachability | When on, unreachable channels are moved to the end |
+| When no channel is reachable | "Play anyway" (default) / "Skip". With Skip, the player is not started and the list is not saved when no channel responds (only when checking is on) |
 | Clear player | Clears the player chosen with "Always" so you can choose again |
 | Pass as | Saved file (default) / GitHub URL. With a URL, the first site's list is passed as is instead of the merged list |
 | Clear saved playlists | Deletes all saved playlists (favorites and the player setting are kept) |

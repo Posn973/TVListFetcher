@@ -511,6 +511,14 @@ namespace TVListFetcher
                         RunOnUiThread(() => dialog.SetMessage(Lang.T($"「{title}」のチャンネルがつながるか確認しています… {done}/{total}", $"Checking which \"{title}\" channels are reachable… {done}/{total}"))));
                     deadCount = dead.Count;
                     items = PlaylistMerger.DeadToEnd(items, dead);
+
+                    // 1つもつながらず、設定が「スキップする」なら、保存もプレイヤーへの受け渡しもしない
+                    if (deadCount >= items.Count && _prefs.SkipWhenNoneReachable)
+                    {
+                        dialog.Dismiss();
+                        ShowSkippedToast(items.Count);
+                        return;
+                    }
                 }
 
                 var bytes = System.Text.Encoding.UTF8.GetBytes(PlaylistMerger.Build(items));
@@ -711,6 +719,14 @@ namespace TVListFetcher
                         RunOnUiThread(() => dialog.SetMessage(Lang.T($"「{entry.Display}」のチャンネルがつながるか確認しています… {done}/{total}", $"Checking which \"{entry.Display}\" channels are reachable… {done}/{total}"))));
                     deadCount = dead.Count;
                     merged = PlaylistMerger.DeadToEnd(merged, dead);
+
+                    // 1つもつながらず、設定が「スキップする」なら、保存もプレイヤーへの受け渡しもしない
+                    if (deadCount >= merged.Count && _prefs.SkipWhenNoneReachable)
+                    {
+                        dialog.Dismiss();
+                        ShowSkippedToast(merged.Count);
+                        return;
+                    }
                 }
 
                 var bytes = System.Text.Encoding.UTF8.GetBytes(PlaylistMerger.Build(merged));
@@ -765,6 +781,13 @@ namespace TVListFetcher
             var head = System.Text.Encoding.UTF8.GetString(data, start, Math.Min(16, data.Length - start)).TrimStart();
             return head.StartsWith("#EXTM3U", StringComparison.Ordinal);
         }
+
+        /// <summary>つながるチャンネルが無く、設定によりプレイヤーに渡さなかったときの知らせ。</summary>
+        private void ShowSkippedToast(int total) =>
+            Toast.MakeText(this,
+                Lang.T($"つながるチャンネルがありませんでした（{total}件すべて応答なし）。設定により再生をスキップしました",
+                       $"No reachable channels (none of {total} responded). Skipped playback as set in Settings."),
+                ToastLength.Long)!.Show();
 
         private static string Utf8(byte[] data) =>
             System.Text.Encoding.UTF8.GetString(data).TrimStart('\uFEFF');

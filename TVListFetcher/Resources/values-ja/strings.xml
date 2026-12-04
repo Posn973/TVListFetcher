@@ -18,4 +18,5 @@
   <string name="main_fav_empty">お気に入りはまだありません。\n下の一覧で長押し（リモコンはメニューボタン）すると登録できます。</string>
   <string name="main_all">すべての国・地域</string>
   <string name="settings_language">言語</string>
+  <string name="settings_none_reachable">つながるチャンネルが無いとき（確かめる設定がオンのときだけ）</string>
 </resources>

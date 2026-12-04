@@ -18,4 +18,5 @@
   <string name="main_fav_empty">No favorites yet.\nLong-press an item below (Menu button on the remote) to add one.</string>
   <string name="main_all">All countries</string>
   <string name="settings_language">Language</string>
+  <string name="settings_none_reachable">When no channel is reachable (only when checking is on)</string>
 </resources>

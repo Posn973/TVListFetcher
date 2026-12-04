@@ -93,6 +93,13 @@ namespace TVListFetcher
             set => _sp.Edit()!.PutBoolean("check_streams", value)!.Apply();
         }
 
+        // ---- つながるチャンネルが1つも無いとき：false＝プレイヤーへ渡す（標準）／true＝スキップする ----
+        public bool SkipWhenNoneReachable
+        {
+            get => _sp.GetBoolean("skip_none_reachable", false);
+            set => _sp.Edit()!.PutBoolean("skip_none_reachable", value)!.Apply();
+        }
+
         // ---- 渡し方 ----
         public int PassMode
         {

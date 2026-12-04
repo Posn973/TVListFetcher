@@ -41,7 +41,18 @@ namespace TVListFetcher
 
             var chkCheck = FindViewById<CheckBox>(Resource.Id.chkCheckStreams)!;
             chkCheck.Checked = _prefs.CheckStreams;
-            chkCheck.CheckedChange += (s, e) => _prefs.CheckStreams = e.IsChecked;
+            chkCheck.CheckedChange += (s, e) =>
+            {
+                _prefs.CheckStreams = e.IsChecked;
+                Refresh();
+            };
+
+            // つながるチャンネルが無いとき：押すたびに「渡す」⇔「スキップする」（確かめる設定がオンのときだけ使える）
+            FindViewById<Button>(Resource.Id.btnNoneReachable)!.Click += (s, e) =>
+            {
+                _prefs.SkipWhenNoneReachable = !_prefs.SkipWhenNoneReachable;
+                Refresh();
+            };
 
             // 言語の切り替え：日本語のときは「English」、英語のときは「日本語」と表示し、押すと切り替える
             var btnLanguage = FindViewById<Button>(Resource.Id.btnLanguage)!;
@@ -110,6 +121,10 @@ namespace TVListFetcher
 
         private void Refresh()
         {
+            var btnNone = FindViewById<Button>(Resource.Id.btnNoneReachable)!;
+            btnNone.Text = _prefs.SkipWhenNoneReachable ? Lang.T("スキップする", "Skip") : Lang.T("渡す", "Play anyway");
+            btnNone.Enabled = _prefs.CheckStreams;
+            btnNone.Alpha = _prefs.CheckStreams ? 1f : 0.4f;   // 確かめない設定のときは使えないので薄く
             _txtPlayer.Text = string.IsNullOrEmpty(_prefs.PlayerPackage)
                 ? Lang.T("いつも使うプレイヤー：未設定（再生のたびに選びます）", "Default player: not set (you choose each time)")
                 : Lang.T($"いつも使うプレイヤー：{_prefs.PlayerLabel}", $"Default player: {_prefs.PlayerLabel}");

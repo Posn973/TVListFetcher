@@ -72,6 +72,21 @@
             android:text="@string/settings_check_streams"
             android:textSize="16sp" />
 
+        <!-- つながるチャンネルが無いとき（渡す／スキップする） -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_none_reachable"
+            android:textSize="16sp"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnNoneReachable"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" />
+
         <!-- プレイヤー -->
         <TextView
             android:layout_width="match_parent"
