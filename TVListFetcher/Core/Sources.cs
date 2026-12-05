@@ -120,6 +120,13 @@ namespace TVListFetcher.Core
             _ => "countries_nexonic.txt",
         });
 
+        /// <summary>保存した一覧が maxAge より新しいか（GitHub API の回数を節約するため、新しければ自動では取り直さない）。</summary>
+        public static bool CacheIsFresh(string filesDir, SourceId s, TimeSpan maxAge)
+        {
+            var path = CachePath(filesDir, s);
+            return File.Exists(path) && DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < maxAge;
+        }
+
         public static List<string>? LoadCached(string filesDir, SourceId s)
         {
             var path = CachePath(filesDir, s);

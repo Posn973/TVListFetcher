@@ -35,6 +35,13 @@ public static class TopicCatalog
 
     private static string CachePath(string dir) => Path.Combine(dir, "github_topics_v1.json");
 
+    /// <summary>前回の探索から maxAge 以上たったか（探索は GitHub API を多く使うので、自動では間をあける）。</summary>
+    public static bool IsDue(string dir, TimeSpan maxAge)
+    {
+        var path = CachePath(dir);
+        return !File.Exists(path) || DateTime.UtcNow - File.GetLastWriteTimeUtc(path) >= maxAge;
+    }
+
     public static State Load(string dir)
     {
         try

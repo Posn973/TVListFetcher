@@ -35,7 +35,13 @@ namespace TVListFetcher
             CheckedThisRun = true;
             var current = CurrentVersion(activity);
             UpdateInfo? info;
-            try
+            // まず GitHub API を使わない方法で確かめる（API の回数制限に引っかからないため）
+            var web = await LatestViaWebAsync(current);
+            if (web != null)
+            {
+                info = web;
+            }
+            else try
             {
                 var http = AppHttp.Http(current);
                 using var req = new HttpRequestMessage(HttpMethod.Get, UpdateInfo.LatestReleaseApi);
@@ -44,6 +50,13 @@ namespace TVListFetcher
                 if (res.StatusCode == HttpStatusCode.NotFound)
                 {
                     if (manual) ShowMessage(activity, Lang.T("更新の確認", "Check for updates"), Lang.T("公開されている版がまだありません。", "No version has been published yet."));
+                    return;
+                }
+                if (res.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+                {
+                    if (manual) ShowMessage(activity, Lang.T("更新の確認", "Check for updates"),
+                        Lang.T("GitHub への問い合わせ回数の上限（1時間に60回）に達しています。\n1時間ほどたってから、もう一度確認してください。",
+                               "The GitHub request limit (60 per hour) has been reached.\nPlease try again in about an hour."));
                     return;
                 }
                 res.EnsureSuccessStatusCode();
@@ -166,6 +179,47 @@ namespace TVListFetcher
             catch (ActivityNotFoundException)
             {
                 ShowMessage(activity, Lang.T("更新", "Update"), Lang.T("インストール画面を開けませんでした。", "Could not open the installer."));
+            }
+        }
+
+        private static HttpClient? _noRedirect;
+
+        /// <summary>転送先を自分で読むための HttpClient（転送をたどらない）。</summary>
+        private static HttpClient NoRedirectHttp(string appVersion)
+        {
+            if (_noRedirect != null) return _noRedirect;
+            var h = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
+            h.DefaultRequestHeaders.UserAgent.ParseAdd($"TVListFetcher/{appVersion}");
+            _noRedirect = h;
+            return h;
+        }
+
+        /// <summary>
+        /// github.com/…/releases/latest の転送先（…/releases/tag/v1.0.4）から最新版を調べる。GitHub API は使わない。
+        /// 調べられなかったとき（公開版が無い・apk が見つからない・通信できない）は null（API で確かめ直す）。
+        /// </summary>
+        private static async Task<UpdateInfo?> LatestViaWebAsync(string current)
+        {
+            try
+            {
+                var http = NoRedirectHttp(current);
+                UpdateInfo? info;
+                using (var res = await http.GetAsync(UpdateInfo.LatestReleasePage, HttpCompletionOption.ResponseHeadersRead))
+                {
+                    var loc = res.Headers.Location;
+                    if ((int)res.StatusCode / 100 != 3 || loc == null) return null;
+                    var abs = loc.IsAbsoluteUri ? loc : new Uri(new Uri(UpdateInfo.LatestReleasePage), loc);
+                    info = UpdateInfo.FromTagUrl(abs.AbsoluteUri);
+                }
+                if (info == null) return null;
+                // その版の apk が「TVListFetcher-版.apk」という名前で添付されているか（転送されれば有る）
+                using var head = new HttpRequestMessage(HttpMethod.Head, info.DownloadUrl);
+                using var hr = await http.SendAsync(head);
+                return (int)hr.StatusCode / 100 == 3 || hr.IsSuccessStatusCode ? info : null;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 

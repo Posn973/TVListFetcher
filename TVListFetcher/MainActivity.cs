@@ -629,6 +629,9 @@ namespace TVListFetcher
 
         // ---------------- 国の一覧の取得（オンにしているサイトから同時に） ----------------
 
+        /// <summary>GitHub API を使う取得を、自動で行う間隔。</summary>
+        private static readonly TimeSpan ApiRefreshInterval = TimeSpan.FromHours(6);
+
         private async Task RefreshCatalogAsync(bool manual)
         {
             if (_refreshing) return;
@@ -638,6 +641,11 @@ namespace TVListFetcher
             _txtStatus.Text = Lang.T("国の一覧を取得しています…", "Getting the country list…");
             var http = AppHttp.Http(Updater.CurrentVersion(this));
             var enabled = Sources.All.Where(s => s != SourceId.GitHubTopics && _prefs.IsSourceEnabled(s)).ToList();
+            // GitHub API を使うサイト（Free-TV・iptv-org）は、自動のときは6時間に1回だけ取り直す
+            // （GitHub API は回線ごとに1時間60回まで。使い切ると更新の確認などもできなくなるため）
+            if (!manual)
+                enabled = enabled.Where(s => s == SourceId.Nexonic
+                                             || !Sources.CacheIsFresh(FilesDir!.AbsolutePath, s, ApiRefreshInterval)).ToList();
             var failed = new List<string>();
 
             var tasks = enabled.Select(async src =>
@@ -670,7 +678,8 @@ namespace TVListFetcher
                          $"Country list updated ({count} countries)   * Could not get from {string.Join(", ", failed)}; using the saved list");
             if (manual && failed.Count > 0)
                 Toast.MakeText(this, Lang.T($"{string.Join("・", failed)} から国の一覧を取得できませんでした", $"Could not get the country list from {string.Join(", ", failed)}"), ToastLength.Long)!.Show();
-            if (_prefs.IsSourceEnabled(SourceId.GitHubTopics))
+            if (_prefs.IsSourceEnabled(SourceId.GitHubTopics)
+                && (manual || TopicCatalog.IsDue(FilesDir!.AbsolutePath, ApiRefreshInterval)))
             {
                 _txtStatus.Text += Lang.T("　追加リストを探索しています…", "   Discovering additional lists…");
                 try

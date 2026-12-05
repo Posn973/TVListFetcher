@@ -12,6 +12,35 @@ namespace TVListFetcher.Core
     {
         public const string LatestReleaseApi = "https://api.github.com/repos/Posn973/TVListFetcher/releases/latest";
 
+        /// <summary>
+        /// GitHub API を使わない確認用のページ。開くと最新版のタグ（…/releases/tag/v1.0.4）へ転送される。
+        /// GitHub API は回線ごとに1時間60回までで、ほかの取得と合わせて上限に達しやすいため、こちらを先に使う。
+        /// </summary>
+        public const string LatestReleasePage = "https://github.com/Posn973/TVListFetcher/releases/latest";
+        private const string DownloadBase = "https://github.com/Posn973/TVListFetcher/releases/download/";
+
+        private static readonly Regex TagUrlPattern =
+            new(@"/releases/tag/([^/?#]+)/?$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private static readonly Regex VersionPattern = new(@"^\d+(?:\.\d+){1,3}$", RegexOptions.CultureInvariant);
+
+        /// <summary>転送先のタグの URL（…/releases/tag/v1.0.4）から版と apk の URL を作る。タグでなければ null。</summary>
+        public static UpdateInfo? FromTagUrl(string url)
+        {
+            var m = TagUrlPattern.Match(url ?? "");
+            if (!m.Success) return null;
+            var tag = Uri.UnescapeDataString(m.Groups[1].Value);
+            var version = tag.TrimStart('v', 'V');
+            if (!VersionPattern.IsMatch(version)) return null;
+            var name = $"TVListFetcher-{version}.apk";
+            return new UpdateInfo
+            {
+                Version = version,
+                AssetName = name,
+                DownloadUrl = DownloadBase + Uri.EscapeDataString(tag) + "/" + name,
+                Size = 0, // 分からない（中身の版番号の確認で代わりに確かめる）
+            };
+        }
+
         private static readonly Regex AssetPattern =
             new(@"^TVListFetcher-(\d+(?:\.\d+){1,3})\.apk$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
