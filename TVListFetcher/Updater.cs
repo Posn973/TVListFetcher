@@ -121,6 +121,17 @@ namespace TVListFetcher
             }
             progress.Dismiss();
 
+            // ダウンロードした apk の中の版番号が、ファイル名の版番号と合っているか確かめる。
+            // （名前だけ変えた apk だと、入れても版が上がらず「最新版があります」が出続けるため）
+            var apkVersion = ApkVersionName(activity, path);
+            if (apkVersion != null && UpdateInfo.CompareVersions(apkVersion, info.Version) != 0)
+            {
+                ShowMessage(activity, Lang.T("更新", "Update"),
+                    Lang.T($"公開されている apk の中身の版（{apkVersion}）が、ファイル名の版（{info.Version}）と合いません。\n作者に連絡してください。",
+                           $"The published apk contains version {apkVersion}, but its file name says {info.Version}.\nPlease contact the author."));
+                return;
+            }
+
             // 「不明なアプリのインストール」の許可（Android 8 以降）
             if (Build.VERSION.SdkInt >= BuildVersionCodes.O && !activity.PackageManager!.CanRequestPackageInstalls())
             {
@@ -155,6 +166,20 @@ namespace TVListFetcher
             catch (ActivityNotFoundException)
             {
                 ShowMessage(activity, Lang.T("更新", "Update"), Lang.T("インストール画面を開けませんでした。", "Could not open the installer."));
+            }
+        }
+
+        /// <summary>apk ファイルの中の版番号（versionName）。読めなければ null（確認をあきらめて続ける）。</summary>
+        private static string? ApkVersionName(Context ctx, string apkPath)
+        {
+            try
+            {
+                var pi = ctx.PackageManager!.GetPackageArchiveInfo(apkPath, (PackageInfoFlags)0);
+                return pi?.VersionName;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 

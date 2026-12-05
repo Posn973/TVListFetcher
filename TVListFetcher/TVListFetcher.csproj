@@ -12,8 +12,8 @@
     <ApplicationId>io.github.posn973.tvlistfetcher</ApplicationId>
     <ApplicationTitle>TVList Fetcher</ApplicationTitle>
     <!-- 版番号：更新するときはこの2つを上げる（表示用の版番号と、毎回1ずつ増やす内部番号） -->
-    <ApplicationDisplayVersion>1.0.3</ApplicationDisplayVersion>
-    <ApplicationVersion>4</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0.4</ApplicationDisplayVersion>
+    <ApplicationVersion>5</ApplicationVersion>
 
     <!-- Fire TV（32bit）とスマホ（64bit）の両方で動く1本の apk にする -->
     <RuntimeIdentifiers>android-arm;android-arm64</RuntimeIdentifiers>
@@ -45,17 +45,32 @@
           BeforeTargets="_CalculateAndroidFilesToPublish"
           DependsOnTargets="SignAndroidPackage" />
 
+  <!--
+    版番号の上げ忘れ対策：
+    release\TVListFetcher-<版>.apk がビルド前から有る＝その版はもう作った（公開した）版。
+    そのときは release を上書きせず、発行はエラーで止める（中身と名前の版がずれた apk を作らないため）。
+    同じ版で作り直したいときは、release の該当 apk を消してから発行する。
+  -->
+  <Target Name="TvlfCheckVersionBumped" BeforeTargets="SignAndroidPackage" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <TvlfReleaseApk>$(MSBuildProjectDirectory)\..\release\TVListFetcher-$(ApplicationDisplayVersion).apk</TvlfReleaseApk>
+      <TvlfReleaseExisted Condition="Exists('$(TvlfReleaseApk)')">true</TvlfReleaseExisted>
+    </PropertyGroup>
+  </Target>
+
   <!-- SDK が今回の構成に対して決定した署名済み APK だけを配布用にコピーする。 -->
   <Target Name="TvlfCopyReleaseApk" AfterTargets="SignAndroidPackage;Publish" Condition="'$(Configuration)' == 'Release'">
+    <Warning Condition="'$(TvlfReleaseExisted)' == 'true'"
+             Text="TVList Fetcher: release\TVListFetcher-$(ApplicationDisplayVersion).apk は既にあるため上書きしません。新しい版を出すときは csproj の ApplicationDisplayVersion と ApplicationVersion を上げてください。" />
     <Error Condition="'$(ApkFileSigned)' == '' Or !Exists('$(ApkFileSigned)')"
            Text="TVList Fetcher: 今回の署名済み APK が見つかりません: $(ApkFileSigned)。古い APK はコピーしません。" />
     <Warning Condition="'$(AndroidKeyStore)' != 'true'"
              Text="TVList Fetcher: 公開用の署名鍵が使われていません。keystore\tvlistfetcher.keystore と環境変数 TVLF_KEYPASS を確認し、Visual Studio を開き直してください。release へのコピーは行いません。" />
     <Copy SourceFiles="$(ApkFileSigned)"
           DestinationFiles="$(MSBuildProjectDirectory)\..\release\TVListFetcher-$(ApplicationDisplayVersion).apk"
-          Condition="'$(AndroidKeyStore)' == 'true'" />
+          Condition="'$(AndroidKeyStore)' == 'true' And '$(TvlfReleaseExisted)' != 'true'" />
     <Message Importance="high" Text="TVList Fetcher: $(ApkFileSigned) から release\TVListFetcher-$(ApplicationDisplayVersion).apk にコピーしました"
-             Condition="'$(AndroidKeyStore)' == 'true'" />
+             Condition="'$(AndroidKeyStore)' == 'true' And '$(TvlfReleaseExisted)' != 'true'" />
   </Target>
 
   <!--
@@ -64,6 +79,8 @@
       ・TVListFetcher-<版>.apk（GitHub の Releases にはこちらを添付する。自動更新はこの名前で版を判断する）
   -->
   <Target Name="TvlfNamePublishedApk" AfterTargets="_CalculateAndroidFilesToPublish">
+    <Error Condition="'$(Configuration)' == 'Release' And '$(TvlfReleaseExisted)' == 'true'"
+           Text="TVList Fetcher: 版番号 $(ApplicationDisplayVersion)（内部番号 $(ApplicationVersion)）は既に作成済みです（release\TVListFetcher-$(ApplicationDisplayVersion).apk が有ります）。csproj の ApplicationDisplayVersion と ApplicationVersion を上げてから発行してください。apk のファイル名を手で変えても、中の版番号は変わらず自動更新が正しく動きません。" />
     <Error Condition="'$(ApkFileSigned)' == '' Or !Exists('$(ApkFileSigned)')"
            Text="TVList Fetcher: 発行する署名済み APK が見つかりません。" />
     <ItemGroup>
